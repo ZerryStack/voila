@@ -247,7 +247,16 @@ Each port's token sits beside its interface. `di/register.ts` is the only file t
 
 `#di` exports `InjectionToken`, `provide`, `inject` and `reset`. It leaves out `register`, which entry points import from `#di/register`: `register.ts` imports every feature and every feature imports `#di`, so exporting it there would be a circle.
 
-Inject inside functions, not at module level. An `inject()` that runs on import runs before anything is registered.
+Name each injection at the top of the file, as a function called what the token is called, and use that everywhere below:
+
+```ts
+const fileStore = () => inject(fileStoreToken);
+
+// then
+await fileStore().get(id);
+```
+
+It has to be a function. An `inject()` that runs on import runs before anything is registered, and a test would keep the instance from the one before.
 
 ## Imports
 

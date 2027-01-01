@@ -8,6 +8,8 @@ import { DrizzleGoalRepository } from "#features/goals/db";
 import { databaseToken, goalPhotos, goalSteps, goals as goalsTable, write } from "#shared/database";
 import { setupDatabase } from "#testing";
 
+const database = () => inject(databaseToken);
+
 const now = new Date("2027-01-01T12:00:00Z");
 const goals = new DrizzleGoalRepository();
 const uuid = () => crypto.randomUUID();
@@ -80,9 +82,9 @@ test("a deleted goal is out of sight at once, and erased later without being for
   expect(await write(() => goals.eraseDeleted(now))).toBe(0);
   expect(await write(() => goals.eraseDeleted(addDays(now, 1)))).toBe(1);
   expect(await write(() => goals.eraseDeleted(addDays(now, 1)))).toBe(0);
-  const left = async (table: typeof goalSteps | typeof goalPhotos) => inject(databaseToken).select().from(table);
+  const left = async (table: typeof goalSteps | typeof goalPhotos) => database().select().from(table);
   expect([await left(goalSteps), await left(goalPhotos)]).toEqual([[], []]);
-  expect(await inject(databaseToken).select({ why: goalsTable.why }).from(goalsTable)).toEqual([{ why: "" }]);
+  expect(await database().select({ why: goalsTable.why }).from(goalsTable)).toEqual([{ why: "" }]);
   expect((await goals.changes(0)).deleted).toEqual([goal.id]);
 });
 

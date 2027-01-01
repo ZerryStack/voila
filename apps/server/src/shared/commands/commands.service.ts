@@ -7,6 +7,9 @@ import { commandLogToken } from "#shared/commands/command-log.token";
 import { attemptWrite, write } from "#shared/database";
 import { clockToken, DomainError } from "#shared/domain";
 
+const clock = () => inject(clockToken);
+const commandLog = () => inject(commandLogToken);
+
 type Submitted = SubmitCommands["commands"][number];
 
 /** An answer of no, in words for the person. Null for anything unexpected, which is worth trying again. */
@@ -20,8 +23,7 @@ const refusal = (error: unknown): Pick<Extract<CommandResult, { status: "rejecte
 
 const runOne = (command: Submitted, handlers: CommandHandlers | undefined): Promise<CommandResult> =>
   write(async () => {
-    const log = inject(commandLogToken);
-    const before = await log.claim(command.id, command.type, inject(clockToken).now());
+    const before = await commandLog().claim(command.id, command.type, clock().now());
     if (before) return before;
     try {
       if (!handlers) throw new RuleError("This version of Voilà can't do that. Reload and try again.");
@@ -31,7 +33,7 @@ const runOne = (command: Submitted, handlers: CommandHandlers | undefined): Prom
       const reason = refusal(error);
       if (!reason) throw error;
       const result = { id: command.id, status: "rejected", ...reason } as const;
-      await log.reject(result);
+      await commandLog().reject(result);
       return result;
     }
   });

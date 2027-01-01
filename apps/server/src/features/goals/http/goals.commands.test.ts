@@ -11,6 +11,8 @@ import { commandRoutes } from "#shared/commands";
 import { publicApp } from "#shared/http";
 import { ORIGIN, setupDatabase } from "#testing";
 
+const goalRepo = () => inject(goalRepoToken);
+
 const now = new Date("2027-01-01T12:00:00Z");
 const app = publicApp().route("/commands", commandRoutes(goalCommands));
 
@@ -19,7 +21,7 @@ const submit = async (...commands: GoalCommand[]) => {
   const response = await app.request("/api/commands", { method: "POST", headers, body: JSON.stringify({ commands }) });
   return ((await response.json()) as { results: { status: string; message?: string }[] }).results;
 };
-const list = () => inject(goalRepoToken).list();
+const list = () => goalRepo().list();
 const uuid = () => crypto.randomUUID();
 
 beforeEach(() => setupDatabase(now));

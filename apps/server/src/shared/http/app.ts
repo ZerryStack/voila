@@ -9,6 +9,9 @@ import { configToken } from "#shared/config";
 import { DomainError } from "#shared/domain";
 import { sessionGateToken } from "#shared/http/session-gate";
 
+const config = () => inject(configToken);
+const sessionGate = () => inject(sessionGateToken);
+
 const base = (): Hono => {
   const app = new Hono().basePath("/api");
 
@@ -21,7 +24,7 @@ const base = (): Hono => {
   // A browser always sends Origin with a request that changes something, so another site can't act as the owner.
   app.use(async (c, next) => {
     const reads = c.req.method === "GET" || c.req.method === "HEAD";
-    if (!reads && c.req.header("Origin") !== inject(configToken).origin) {
+    if (!reads && c.req.header("Origin") !== config().origin) {
       return c.json<ApiError>({ code: "wrong_origin", message: "Open Voilà at its main address and try again." }, 403);
     }
     return next();
@@ -52,7 +55,7 @@ export const publicApp = base;
 export const privateApp = (): Hono => {
   const app = base();
   app.use(async (c, next) => {
-    await inject(sessionGateToken).check(c);
+    await sessionGate().check(c);
     return next();
   });
   return app;
