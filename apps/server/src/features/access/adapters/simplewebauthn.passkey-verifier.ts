@@ -11,6 +11,8 @@ import { inject } from "#di";
 import type { Credential, PasskeyVerifier } from "#features/access/domain";
 import { configToken } from "#shared/config";
 
+const config = () => inject(configToken);
+
 const bytes = (challenge: string): Uint8Array<ArrayBuffer> => new Uint8Array(Buffer.from(challenge, "base64url"));
 
 /** The library throws for an answer that doesn't hold up. To us that is a no, not a crash. */
@@ -27,7 +29,7 @@ export class SimpleWebAuthnPasskeyVerifier implements PasskeyVerifier {
   async startCreate(challenge: string, existing: Credential[]): Promise<Ceremony> {
     const options = await generateRegistrationOptions({
       rpName: "Voilà",
-      rpID: inject(configToken).domain,
+      rpID: config().domain,
       userName: "Voilà",
       userDisplayName: "Voilà",
       challenge: bytes(challenge),
@@ -44,7 +46,7 @@ export class SimpleWebAuthnPasskeyVerifier implements PasskeyVerifier {
   }
 
   finishCreate(answer: Ceremony, challenge: string): Promise<Credential | null> {
-    const { origin, domain } = inject(configToken);
+    const { origin, domain } = config();
     return orNull(async () => {
       const result = await verifyRegistrationResponse({
         response: answer as unknown as RegistrationResponseJSON,
@@ -67,7 +69,7 @@ export class SimpleWebAuthnPasskeyVerifier implements PasskeyVerifier {
   async startUse(challenge: string): Promise<Ceremony> {
     // No list of passkeys here: anyone can ask for this, and the phone knows which one it has.
     const options = await generateAuthenticationOptions({
-      rpID: inject(configToken).domain,
+      rpID: config().domain,
       challenge: bytes(challenge),
       userVerification: "required",
     });
@@ -75,7 +77,7 @@ export class SimpleWebAuthnPasskeyVerifier implements PasskeyVerifier {
   }
 
   finishUse(answer: Ceremony, challenge: string, credential: Credential): Promise<number | null> {
-    const { origin, domain } = inject(configToken);
+    const { origin, domain } = config();
     return orNull(async () => {
       const result = await verifyAuthenticationResponse({
         response: answer as unknown as AuthenticationResponseJSON,

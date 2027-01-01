@@ -8,6 +8,7 @@ import { syncState } from "#shared/database/schema";
 export type Database = NodePgDatabase;
 
 export const databaseToken = new InjectionToken<Database>("Database");
+const database = () => inject(databaseToken);
 
 const transaction = new AsyncLocalStorage<Database>();
 
@@ -15,12 +16,12 @@ const transaction = new AsyncLocalStorage<Database>();
 export const connect = (): Database => drizzle() as unknown as Database;
 
 /** The transaction we are inside, or the plain connection. Repositories always go through this. */
-export const currentDb = (): Database => transaction.getStore() ?? inject(databaseToken);
+export const currentDb = (): Database => transaction.getStore() ?? database();
 
 /** Runs every write in `work` as one transaction. Inside another write(), it joins that one. */
 export const write = <T>(work: () => Promise<T>): Promise<T> => {
   if (transaction.getStore()) return work();
-  return inject(databaseToken).transaction((tx) => transaction.run(tx as unknown as Database, work));
+  return database().transaction((tx) => transaction.run(tx as unknown as Database, work));
 };
 
 /** Runs `work` so that it can fail on its own: what it wrote is undone, and the write() around it goes on. */

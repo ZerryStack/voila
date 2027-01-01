@@ -4,6 +4,8 @@ import { inject } from "#di";
 import type { PushKeys, PushResult, PushSender } from "#features/reminders/domain";
 import { configToken } from "#shared/config";
 
+const config = () => inject(configToken);
+
 const DAY = 24 * 60 * 60;
 
 export class WebPushSender implements PushSender {
@@ -14,7 +16,7 @@ export class WebPushSender implements PushSender {
   /** The message is encrypted for the one device. Apple, Google and Mozilla pass it on without being able to read it. */
   async send(keys: PushKeys, to: PushSubscription, message: PushMessage): Promise<PushResult> {
     try {
-      const vapidDetails = { ...keys, subject: inject(configToken).origin };
+      const vapidDetails = { ...keys, subject: config().origin };
       await sendNotification(to, JSON.stringify(message), { vapidDetails, TTL: DAY, timeout: 8000 });
       return "sent";
     } catch (error) {

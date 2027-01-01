@@ -3,9 +3,11 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { inject } from "#di";
 import { configToken } from "#shared/config";
 
+const config = () => inject(configToken);
+
 /** `__Host-` makes the browser refuse the cookie unless it is secure and for this exact site. Local http can't use it. */
 const settings = () => {
-  const secure = inject(configToken).origin.startsWith("https:");
+  const secure = config().origin.startsWith("https:");
   const options = { path: "/", httpOnly: true, sameSite: "Strict", secure } as const;
   return { name: secure ? "__Host-voila" : "voila", options };
 };
