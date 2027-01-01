@@ -4,6 +4,17 @@ export const en = {
   empty: "{{year}}, still to come",
   emptyText: "Nothing finished yet. This page fills in as you go.",
   areas: "By area of life",
+  photos: "What it looked like",
   note: "A note you wrote in {{month}}",
+  invitation: "Look back on {{year}}",
+  save: "Save as an image",
+  card: {
+    label: "Your {{year}} as an image",
+    title_one: "{{count}} goal done",
+    title_other: "{{count}} goals done",
+    more: "and {{count}} more",
+    save: "Save image",
+    close: "Close",
+  },
   years: "Other years",
 } as const;

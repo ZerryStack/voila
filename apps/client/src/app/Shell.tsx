@@ -13,7 +13,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
     { href: "/timeline", label: t("nav.timeline"), active: path === "/timeline" },
     { href: "/goals/new", label: t("nav.add"), active: path === "/goals/new", add: true },
     { href: `/year/${Clock.now().getFullYear()}`, label: t("nav.year"), active: path.startsWith("/year") },
-    { href: "/access", label: t("nav.access"), active: path === "/access" },
+    { href: "/settings", label: t("nav.settings"), active: path === "/settings" },
   ];
   return (
     <div className="flex min-h-dvh flex-col md:flex-col-reverse">

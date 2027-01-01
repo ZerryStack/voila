@@ -11,6 +11,10 @@ const goal: Goal = {
   targetOn: null,
   finishedOn: null,
   note: "",
+  someday: false,
+  counter: null,
+  entries: [],
+  photos: [],
   steps: [
     { id: StepId(1), text: "Join the pool", done: true },
     { id: StepId(2), text: "Swim 500 m", done: false },
@@ -51,7 +55,7 @@ test("an update keeps ticks, adds new steps and drops the ones left out", () => 
     { id: null, text: "Buy goggles" },
     { id: StepId(1), text: "Join the city pool" },
   ];
-  expect(GoalEntity.update(goal, { title, area, why, targetOn, steps }).steps).toEqual([
+  expect(GoalEntity.update(goal, { title, area, why, targetOn, countTo: null, steps }).steps).toEqual([
     { id: null, text: "Buy goggles", done: false },
     { id: StepId(1), text: "Join the city pool", done: true },
   ]);
@@ -60,8 +64,12 @@ test("an update keeps ticks, adds new steps and drops the ones left out", () => 
 test("an update can't name another goal's step, or one step twice", () => {
   const { title, area, why, targetOn } = goal;
   const step = (id: number) => ({ id: StepId(id), text: "x" });
-  expect(() => GoalEntity.update(goal, { title, area, why, targetOn, steps: [step(9)] })).toThrow("gone");
-  expect(() => GoalEntity.update(goal, { title, area, why, targetOn, steps: [step(1), step(1)] })).toThrow("once");
+  expect(() => GoalEntity.update(goal, { title, area, why, targetOn, countTo: null, steps: [step(9)] })).toThrow(
+    "gone",
+  );
+  expect(() =>
+    GoalEntity.update(goal, { title, area, why, targetOn, countTo: null, steps: [step(1), step(1)] }),
+  ).toThrow("once");
 });
 
 test("ticking the last step doesn't finish the goal", () => {

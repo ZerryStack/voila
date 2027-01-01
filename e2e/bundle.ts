@@ -10,10 +10,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NetlifyDB } from "@netlify/database-dev";
 import { zipFunctions } from "@netlify/zip-it-and-ship-it";
+import { startBlobs } from "@voila/server/testing/blobs";
 import pg from "pg";
 
 const root = join(import.meta.dir, "..");
 const out = await mkdtemp(join(tmpdir(), "voila-functions-"));
+const files = await mkdtemp(join(tmpdir(), "voila-blobs-"));
+const blobs = await startBlobs(files);
 const database = new NetlifyDB({ logger: () => {} });
 let databasePort = 0;
 
@@ -72,7 +75,7 @@ try {
     basePath: root,
     repositoryRoot: root,
   });
-  assert.deepEqual(functions.map(({ name }) => name).sort(), ["access", "api", "sweep"]);
+  assert.deepEqual(functions.map(({ name }) => name).sort(), ["access", "api", "backup", "remind", "sweep"]);
 
   const local = new URL(NETLIFY_DB_URL);
   databasePort = Number(local.port);
@@ -80,6 +83,7 @@ try {
   const env = {
     PATH: process.env.PATH ?? "",
     SETUP_CODE,
+    NETLIFY_BLOBS_CONTEXT: blobs.NETLIFY_BLOBS_CONTEXT,
     SITE_ORIGIN: "https://voila.example",
     NETLIFY_DB_URL: `postgres://postgres:postgres@localhost:${local.port}${local.pathname}`,
   };
@@ -113,11 +117,15 @@ try {
   assert.equal(status, 200);
   assert.ok(options.challenge);
   assert.equal((await call("api", "/api/goals"))[0], 401);
-  assert.equal((await call("sweep", "/"))[0], null);
+  for (const scheduled of ["sweep", "backup", "remind"]) assert.equal((await call(scheduled, "/"))[0], null);
+  const saved = await Array.fromAsync(new Bun.Glob("**/20??-??-??").scan({ cwd: files }));
+  assert.ok(saved.length > 0, "the backup was not written to Blobs");
   console.log("✓ the bundled functions run on Node, against the database");
 } finally {
   await gateway.stop(true);
   await database.stop();
+  await blobs.stop();
+  await rm(files, { recursive: true, force: true });
   await rm(out, { recursive: true, force: true });
 }
 process.exit();

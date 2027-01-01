@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type BrowserContext, test as base, expect, type Page } from "@playwright/test";
 import { startPostgres } from "@voila/server/testing/postgres";
 import pg from "pg";
@@ -49,6 +51,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     // biome-ignore lint/correctness/noEmptyPattern: Playwright reads a fixture's needs from this pattern.
     async ({}, use) => {
       const postgres = await startPostgres("netlify/database/migrations");
+      const files = await mkdtemp(join(tmpdir(), "voila-e2e-"));
       const api = spawn("bun", ["dev/serve.ts"], {
         cwd: "apps/server",
         stdio: ["ignore", "ignore", "inherit"],
@@ -70,6 +73,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         await pool.end();
         api.kill();
         await postgres.stop();
+        await rm(files, { recursive: true, force: true });
       }
     },
     { scope: "worker", timeout: 180_000 },
@@ -78,7 +82,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   emptied: [
     async ({ database }, use) => {
       await database.query(
-        "TRUNCATE owner, passkeys, challenges, sessions, goals, goal_steps RESTART IDENTITY CASCADE",
+        "TRUNCATE owner, passkeys, challenges, sessions, goals, push_keys, push_subscriptions RESTART IDENTITY CASCADE",
       );
       await use(undefined);
     },
@@ -130,7 +134,7 @@ export const setUp = async (page: Page): Promise<void> => {
 
 export const addWin = async (page: Page, title: string, note = ""): Promise<void> => {
   await page.getByRole("link", { name: "Add a goal" }).first().click();
-  await page.getByText("Already did it").click();
+  await page.getByText("Did it").click();
   await page.getByLabel("What did you do?").fill(title);
   await page.getByLabel(/remember/).fill(note);
   await page.getByRole("button", { name: "Place the stone" }).click();

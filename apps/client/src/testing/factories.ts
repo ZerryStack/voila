@@ -2,11 +2,15 @@ import { faker } from "@faker-js/faker";
 import {
   type Area,
   AreaSchema,
+  type Entry,
+  EntryId,
   type Goal,
   GoalId,
   LocalDate,
   type Passkey,
   PasskeyId,
+  type Photo,
+  PhotoId,
   type Step,
   StepId,
 } from "@voila/types";
@@ -41,6 +45,22 @@ export const makeStep = (over: Partial<Step> = {}): Step => ({
   ...over,
 });
 
+export const makeEntry = (over: Partial<Entry> = {}): Entry => ({
+  id: EntryId(++lastId),
+  writtenOn: day(faker.date.recent({ days: 60 })),
+  text: faker.lorem.sentence({ min: 4, max: 16 }),
+  ...over,
+});
+
+export const makePhoto = (over: Partial<Photo> = {}): Photo => ({
+  id: PhotoId(`${faker.date.recent({ days: 300 }).getTime()}-${faker.string.uuid()}`),
+  ...faker.helpers.arrayElement([
+    { width: 1600, height: 1200 },
+    { width: 1200, height: 1600 },
+  ]),
+  ...over,
+});
+
 /** A goal in progress. Pass what the test or story is about, and let the rest be made up. */
 export const makeGoal = (over: Partial<Goal> = {}): Goal => {
   const area = over.area ?? faker.helpers.arrayElement(AreaSchema.options);
@@ -52,7 +72,11 @@ export const makeGoal = (over: Partial<Goal> = {}): Goal => {
     targetOn: null,
     finishedOn: null,
     note: "",
+    someday: false,
+    counter: null,
     steps: [],
+    entries: [],
+    photos: [],
     createdAt: subDays(TODAY, 300).toISOString(),
     ...over,
   };

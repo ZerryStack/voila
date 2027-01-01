@@ -4,7 +4,9 @@ import { provide, reset } from "#di";
 import { DrizzleAccessRepository } from "#features/access/db";
 import { accessRepoToken } from "#features/access/domain";
 import { DrizzleGoalRepository } from "#features/goals/db";
-import { goalRepoToken } from "#features/goals/domain";
+import { FakePhotoStore, goalRepoToken, photoStoreToken } from "#features/goals/domain";
+import { DrizzleReminderRepository } from "#features/reminders/db";
+import { reminderRepoToken } from "#features/reminders/domain";
 import { type Database, databaseToken } from "#shared/database";
 import { clockToken, FakeClock } from "#shared/domain";
 import { startPostgres } from "#testing/postgres";
@@ -26,14 +28,18 @@ export const startDatabase = async (): Promise<void> => {
 
 export const stopDatabase = async (): Promise<void> => running?.stop();
 
-/** Empties the database and wires the real repositories to it. Call it in `beforeEach`. */
+/** Empties the database and wires the real repositories to it. Photos go to a fake. Call it in `beforeEach`. */
 export const setupDatabase = async (at = new Date("2027-01-01T12:00:00Z")): Promise<void> => {
   if (!running) throw new Error("No database. Run server tests with `bun run test`, or from apps/server.");
   const { pool } = running;
-  await pool.query("TRUNCATE owner, passkeys, challenges, sessions, goals, goal_steps RESTART IDENTITY CASCADE");
+  await pool.query(
+    "TRUNCATE owner, passkeys, challenges, sessions, goals, push_keys, push_subscriptions RESTART IDENTITY CASCADE",
+  );
   reset();
   provide(clockToken, () => new FakeClock(at));
   provide(databaseToken, () => drizzle({ client: pool }) as unknown as Database);
   provide(goalRepoToken, () => new DrizzleGoalRepository());
+  provide(photoStoreToken, () => new FakePhotoStore());
+  provide(reminderRepoToken, () => new DrizzleReminderRepository());
   provide(accessRepoToken, () => new DrizzleAccessRepository());
 };

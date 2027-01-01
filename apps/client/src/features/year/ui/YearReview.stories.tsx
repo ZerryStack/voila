@@ -17,3 +17,17 @@ const meta = preview.meta({
 export const Full = meta.story({});
 export const EarlierYear = meta.story({ args: { year: 2025 } });
 export const Busy = meta.story({ args: { goals: BUSY_YEAR } });
+
+export const SavingAsAnImage = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Save as an image" }));
+    await canvas.findByRole("button", { name: "Save image" });
+  },
+});
+export const SavingABusyYear = meta.story({
+  args: { goals: BUSY_YEAR },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Save as an image" }));
+    await canvas.findByRole("button", { name: "Save image" });
+  },
+});

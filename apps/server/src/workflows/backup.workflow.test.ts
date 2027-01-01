@@ -1,0 +1,38 @@
+import { expect, test } from "bun:test";
+import { LocalDate } from "@voila/types";
+import { addDays, subDays } from "date-fns";
+import { PhotoEntity } from "#features/goals/domain";
+import { GoalsService } from "#features/goals/http/goals.service";
+import { setupFakes } from "#testing";
+import { backUp } from "#workflows/backup.workflow";
+
+const image = new Uint8Array([0xff, 0xd8, 0xff]).buffer;
+const size = { width: 4, height: 3 };
+const win = { title: "Ran a 10K", area: "health", finishedOn: LocalDate("2026-03-08"), note: "" } as const;
+
+test("a removed photo lasts as long as a backup has it", async () => {
+  const { clock, photos, backups } = setupFakes();
+  const goal = await GoalsService.logWin(win);
+  const [photo] = (await GoalsService.addPhoto(goal.id, size, image)).photos;
+  if (!photo) throw new Error();
+  await backUp();
+  await GoalsService.removePhoto(goal.id, photo.id);
+
+  const start = clock.now();
+  for (let day = 1; day <= 29; day++) {
+    clock.time = addDays(start, day);
+    await backUp();
+  }
+  expect(await photos.list()).toEqual([photo.id]);
+  clock.time = addDays(start, 30);
+  expect(await backUp()).toEqual({ goals: 1, backupsRemoved: 1, photosRemoved: 1 });
+  expect(await photos.list()).toEqual([]);
+  expect(await backups.days()).toHaveLength(30);
+});
+
+test("a photo that has only just arrived is left alone", async () => {
+  const { clock, photos } = setupFakes();
+  await photos.put(PhotoEntity.newId(clock.now()), image);
+  await photos.put(PhotoEntity.newId(subDays(clock.now(), 2)), image);
+  expect((await backUp()).photosRemoved).toBe(1);
+});

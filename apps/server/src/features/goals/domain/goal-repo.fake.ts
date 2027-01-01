@@ -1,4 +1,4 @@
-import { type Goal, GoalId, StepId } from "@voila/types";
+import { EntryId, type Goal, GoalId, StepId } from "@voila/types";
 import type { GoalDraft, GoalRepository } from "#features/goals/domain/goal-repo";
 
 export class FakeGoalRepository implements GoalRepository {
@@ -19,7 +19,8 @@ export class FakeGoalRepository implements GoalRepository {
 
   async save(id: GoalId, draft: GoalDraft): Promise<Goal> {
     const steps = draft.steps.map((step) => ({ ...step, id: step.id ?? StepId(++this.lastId) }));
-    const goal: Goal = { ...draft, id, steps };
+    const entries = draft.entries.map((entry) => ({ ...entry, id: entry.id ?? EntryId(++this.lastId) }));
+    const goal: Goal = { ...draft, id, steps, entries };
     this.rows.set(id, goal);
     return goal;
   }

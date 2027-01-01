@@ -10,7 +10,9 @@
     "#ids": "./src/ids.ts",
     "#dates": "./src/dates.ts",
     "#goals": "./src/goals.ts",
-    "#access": "./src/access.ts"
+    "#access": "./src/access.ts",
+    "#backups": "./src/backups.ts",
+    "#reminders": "./src/reminders.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

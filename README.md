@@ -1,6 +1,6 @@
 # Voilà
 
-A private place to keep the goals you've finished. Each one adds a stone to your year, with a note to remember it by. Only you can open it, with Face ID.
+A private place to keep the goals you've finished. Each one adds a stone to your year, with a note and photos to remember it by. Only you can open it, with Face ID.
 
 | Path             | What it is                                                                                            |
 | ---------------- | ----------------------------------------------------------------------------------------------------- |
@@ -18,7 +18,7 @@ cp .env.example .env   # then change SETUP_CODE
 bun run dev            # http://localhost:5173
 ```
 
-Your local goals live in `.netlify/db`. Delete that folder to start again.
+Your local goals live in `.netlify/db`, and photos in `.netlify/blobs`. Delete `.netlify` to start again.
 
 | Command                             | What it does                                            |
 | ----------------------------------- | ------------------------------------------------------- |
@@ -61,9 +61,21 @@ DELETE FROM passkeys;
 DELETE FROM owner;
 ```
 
+## Your data
+
+- Every night Voilà backs up your goals to Netlify Blobs, apart from the database, and keeps 30 days. Restore one under **Settings**.
+- **Download everything** gives you a zip with your goals and the photos themselves. Backups live in the same Netlify project as the app, so this is the copy that survives losing the project.
+- Restoring and importing only add goals that are missing. They never change one that is there.
+- Photos are made smaller on your device before they are sent, which also removes where they were taken.
+
+## Reminders
+
+On an iPhone or iPad, add Voilà to your Home Screen first, open it from there, and turn reminders on under **Settings**. There is nothing to set up on Netlify: the server makes its own keys the first time. They go out at 15:00 UTC. To change the time, edit `apps/server/src/functions/remind.mts`.
+
 ## What protects it
 
 - The server sends goals only to a signed-in session. The lock screen is a courtesy; the check is on the server.
+- Photos need the same signed-in session as everything else.
 - Face ID is used through a passkey. Your iPhone may accept its passcode instead, and a website can't prevent that.
 - Setup works once. After that the code does nothing.
 - The code in this repository is public. Your goals, your setup code and your passkeys are not in it.

@@ -1,7 +1,10 @@
-import type { Goal, GoalId, StepId } from "@voila/types";
+import type { Entry, Goal, GoalId, Step } from "@voila/types";
 
-/** A goal as it is saved. A step with no ID yet is new. */
-export type GoalDraft = Omit<Goal, "id" | "steps"> & { steps: { id: StepId | null; text: string; done: boolean }[] };
+/** The same thing before it has been saved, when it may not have an ID yet. */
+type Draft<T extends { id: unknown }> = Omit<T, "id"> & { id: T["id"] | null };
+
+/** A goal as it is saved. A step or an entry with no ID yet is new. */
+export type GoalDraft = Omit<Goal, "id" | "steps" | "entries"> & { steps: Draft<Step>[]; entries: Draft<Entry>[] };
 
 export interface GoalRepository {
   list(): Promise<Goal[]>;

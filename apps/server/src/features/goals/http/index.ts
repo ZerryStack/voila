@@ -1,1 +1,1 @@
-export { goalsRoutes } from "#features/goals/http/goals.routes";
+export { goalsRoutes, photosRoutes } from "#features/goals/http/goals.routes";

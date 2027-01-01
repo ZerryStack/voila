@@ -1,11 +1,12 @@
 /**
  * Runs the API on this computer: the same function files Netlify runs, on a local Postgres that keeps its data in
- * .netlify/db. Pending migrations are applied first. With DATABASE_URL set, it uses that database as it is instead.
+ * .netlify/db, with photos and backups in .netlify/blobs. Pending migrations are applied first. With DATABASE_URL set, it uses that database as it is instead.
  */
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { NetlifyDB } from "@netlify/database-dev";
 import { reset } from "#di";
+import { startBlobs } from "#testing/blobs";
 
 const port = Number(process.env.API_PORT ?? 8888);
 
@@ -28,6 +29,10 @@ const startLocalDatabase = async (): Promise<string> => {
 
 process.env.NETLIFY_DB_URL = process.env.DATABASE_URL ?? (await startLocalDatabase());
 process.env.NETLIFY_DB_DRIVER = "server";
+
+const files = process.env.BLOBS_DIRECTORY ?? join(import.meta.dir, "../../../.netlify/blobs");
+await mkdir(files, { recursive: true });
+process.env.NETLIFY_BLOBS_CONTEXT = (await startBlobs(files)).NETLIFY_BLOBS_CONTEXT;
 
 // On Netlify each function has a process, and a registry, to itself. Here they share one.
 const { default: access } = await import("#functions/access");

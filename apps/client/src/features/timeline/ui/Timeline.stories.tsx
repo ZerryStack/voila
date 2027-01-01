@@ -18,6 +18,15 @@ export const Searching = meta.story({
 export const NothingFound = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.type(canvas.getByRole("searchbox"), "submarine");
-    await canvas.findByText("Nothing matches that. Try a shorter word.");
+    await canvas.findByText("Nothing matches that. Try a shorter word, or fewer filters.");
+  },
+});
+
+export const Filtered = meta.story({
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Home" }));
+    await userEvent.selectOptions(canvas.getByLabelText("Year"), "2025");
+    await canvas.findByText("1 goal");
+    await expect(canvas.getAllByRole("listitem")).toHaveLength(1);
   },
 });

@@ -1,11 +1,13 @@
 import type { Goal } from "@voila/types";
+import { useState } from "react";
 import { Link } from "wouter";
-import { AreaInfo } from "#features/goals";
+import { AreaInfo, PhotoInfo } from "#features/goals";
 import { YearView } from "#features/year/domain";
 import { strings } from "#features/year/language";
+import { YearCardDialog } from "#features/year/ui/YearCardDialog";
 import { useT } from "#shared/hooks";
 import { cn, Day } from "#shared/lib";
-import { Stone } from "#shared/ui";
+import { Button, Stone } from "#shared/ui";
 
 interface Props {
   goals: readonly Goal[];
@@ -15,7 +17,8 @@ interface Props {
 
 export const YearReview = ({ goals, year, thisYear }: Props) => {
   const t = useT(strings);
-  const { total, areas, remembered, previous, next } = YearView.build(goals, year, thisYear);
+  const [saving, setSaving] = useState(false);
+  const { total, areas, remembered, photos, previous, next } = YearView.build(goals, year, thisYear);
   return (
     <main className="flex flex-1 flex-col bg-lichen px-6 pt-12 pb-10">
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-8">
@@ -45,22 +48,45 @@ export const YearReview = ({ goals, year, thisYear }: Props) => {
             </ul>
           </section>
         )}
-        {remembered && (
+        {photos.length > 0 && (
           <section>
-            <h2 className="mb-1.5 font-semibold text-lg">
-              {t("note", { month: Day.monthName(remembered.finishedOn) })}
-            </h2>
-            <p className="line-clamp-6 text-pretty break-words font-display font-medium text-3xl leading-snug">
-              {remembered.note}
-            </p>
-            <Link
-              href={`/goals/${remembered.id}`}
-              className="flex min-h-11 items-center self-start font-medium text-base hover:underline"
-            >
-              {remembered.title}
-            </Link>
+            <h2 className="mb-3 font-semibold text-lg">{t("photos")}</h2>
+            <ul className="grid grid-cols-3 gap-2">
+              {photos.map(({ goal, photo }) => (
+                <li key={photo.id}>
+                  <Link href={`/goals/${goal.id}`} className="block overflow-hidden rounded-2xl bg-pine-soft">
+                    <img
+                      src={PhotoInfo.address(photo.id)}
+                      alt={goal.title}
+                      loading="lazy"
+                      className="aspect-square w-full object-cover"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
+        {remembered.map((goal) => (
+          <section key={goal.id}>
+            <h2 className="mb-1.5 font-semibold text-lg">{t("note", { month: Day.monthName(goal.finishedOn) })}</h2>
+            <p className="line-clamp-6 text-pretty break-words font-display font-medium text-2xl leading-snug">
+              {goal.note}
+            </p>
+            <Link
+              href={`/goals/${goal.id}`}
+              className="flex min-h-11 items-center self-start font-medium text-base hover:underline"
+            >
+              {goal.title}
+            </Link>
+          </section>
+        ))}
+        {total > 0 && (
+          <Button kind="outline" onClick={() => setSaving(true)}>
+            {t("save")}
+          </Button>
+        )}
+        {saving && <YearCardDialog goals={goals} year={year} total={total} onClose={() => setSaving(false)} />}
         {(previous !== null || next !== null) && (
           <nav aria-label={t("years")} className="mt-auto flex justify-between font-bold font-display text-2xl">
             {[previous, next].map((other, index) =>

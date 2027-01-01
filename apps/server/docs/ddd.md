@@ -39,7 +39,8 @@ apps/server/
     functions/                Netlify entry points, a few lines each
       access.mts              what a visitor can call before unlocking, with a strict rate limit
       api.mts                 everything else, behind the session check
-      sweep.mts               the daily schedule
+      backup.mts, remind.mts, sweep.mts
+                              the daily schedules
     di/
       di.ts                   InjectionToken, provide, inject, reset
       register.ts             the composition root: wires each token to its implementation
@@ -55,17 +56,21 @@ apps/server/
       database/               connection, Drizzle schema, currentDb(), write()
       http/                   publicApp, privateApp, body and params, the session gate port
       config/                 environment variables, parsed once with Zod
-    testing/                  setupFakes, a test database, and the repository tests
+    testing/                  setupFakes, setupDatabase, and local stand-ins for Postgres and Blobs
 ```
 
 Migrations sit at the repository root because Netlify applies only what it finds in `netlify/database/migrations`. `@netlify/database` is listed in the root `package.json` as well as here for the same reason: Netlify looks there to decide whether to create a database at all.
 
 ## Features
 
-| Feature  | Owns                                                                                           | Layers                     |
-| -------- | ---------------------------------------------------------------------------------------------- | -------------------------- |
-| `access` | The owner, passkeys, challenges, sessions, the setup code and how long a session lasts         | domain, http, db, adapters |
-| `goals`  | Goals, their steps, areas of life, finishing and reopening a goal, the note, the data download | domain, http, db           |
+| Feature     | Owns                                                                                                  | Layers                     |
+| ----------- | ----------------------------------------------------------------------------------------------------- | -------------------------- |
+| `access`    | The owner, passkeys, challenges, sessions, the setup code and how long a session lasts                | domain, http, db, adapters |
+| `goals`     | Goals with their steps, count, progress notes and photos; someday; finishing and reopening; importing | domain, http, db, adapters |
+| `backups`   | One backup a day, and how long it is kept                                                             | domain, http, adapters     |
+| `reminders` | Which goals are due a mention, the devices that asked, and sending to them                            | domain, http, db, adapters |
+
+Photos and backups are files in Netlify Blobs, behind the `PhotoStore` and `BackupStore` ports. The database only knows which photos belong to which goal. Removing a photo removes that link, and the `backup` workflow deletes the file once no goal and no kept backup has it, so restoring a backup brings photos back too.
 
 `goals` never asks who is calling. By the time one of its routes runs, `privateApp` has already checked the session.
 
@@ -183,9 +188,11 @@ Most work is a service inside one feature. Code belongs in `workflows/` when it 
 
 A workflow is a plain function in `<name>.workflow.ts`. It calls feature services or ports, and a file in `functions/` triggers it. Only `functions/` knows that Netlify is the scheduler.
 
-| Workflow | Trigger | Does                                          |
-| -------- | ------- | --------------------------------------------- |
-| `sweep`  | Daily   | Deletes expired challenges and ended sessions |
+| Workflow | Trigger | Does                                                               |
+| -------- | ------- | ------------------------------------------------------------------ |
+| `sweep`  | Daily   | Deletes expired challenges and ended sessions                      |
+| `backup` | Daily   | Saves every goal, lets go of old backups, deletes unused photos    |
+| `remind` | Daily   | Sends each device a notification about goals close to their target |
 
 Three rules:
 

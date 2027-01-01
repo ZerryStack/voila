@@ -11,7 +11,7 @@ test("a wrong setup code is refused", async ({ page }) => {
 test("locking hides everything, and Face ID opens it again", async ({ page }) => {
   await setUp(page);
   await addWin(page, "Ran a 10K");
-  await page.getByRole("link", { name: "Access" }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Lock now" }).click();
   await expect(page.getByRole("button", { name: "Unlock with Face ID" })).toBeVisible();
   await expect(page.getByText("Ran a 10K")).toHaveCount(0);
@@ -24,7 +24,7 @@ test("locking hides everything, and Face ID opens it again", async ({ page }) =>
 
 test("a session that ends elsewhere locks this screen", async ({ context, page }) => {
   await setUp(page);
-  await page.getByRole("link", { name: "Access" }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
   await context.clearCookies();
   await page.getByText("1 day").click();
   await expect(page.getByRole("button", { name: "Unlock with Face ID" })).toBeVisible();
