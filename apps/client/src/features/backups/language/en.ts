@@ -7,7 +7,7 @@ export const en = {
   importing: "Importing…",
   importText: "Adds the goals that aren't here. Nothing you have is changed.",
   backups: "Daily backups",
-  backupsText: "Made every night and kept for 30 days.",
+  backupsText: "Made every night and kept for {{days}} days.",
   none: "The first one is made tonight.",
   restore: "Restore",
   restoreLabel: "Restore {{day}}",

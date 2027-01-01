@@ -1,4 +1,4 @@
-import { GoalRules } from "@voila/domain";
+import { BackupRules, GoalRules } from "@voila/domain";
 import type { Backup, GoalChanges, GoalCommand, ImportResult, PhotoId } from "@voila/types";
 import { inject } from "#di";
 import { goalRepoToken, PhotoEntity, photoStoreToken } from "#features/goals/domain";
@@ -53,9 +53,8 @@ export const GoalsService = {
     return write(async () => {
       const repo = inject(goalRepoToken);
       const here = await repo.list();
-      const known = new Set(here.map(({ createdAt }) => createdAt));
       const taken = new Set(here.flatMap(({ photos }) => photos.map(({ id }) => id)));
-      const missing = backup.goals.filter(({ createdAt }) => !known.has(new Date(createdAt).toISOString()));
+      const missing = BackupRules.missing(backup, here);
       for (const saved of missing) {
         await repo.save(
           GoalRules.restore(saved, crypto.randomUUID.bind(crypto), (id) => stored.has(id) && !taken.has(id)),

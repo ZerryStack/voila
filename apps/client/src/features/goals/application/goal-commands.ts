@@ -1,4 +1,4 @@
-import { RuleError } from "@voila/domain";
+import { PhotoRules, RuleError } from "@voila/domain";
 import {
   CommandId,
   EntryId,
@@ -8,7 +8,7 @@ import {
   GoalCommandSchema,
   GoalId,
   type LocalDate,
-  PhotoId,
+  type PhotoId,
   StepId,
 } from "@voila/types";
 import { shrinkPhoto } from "#features/goals/application/shrink-photo";
@@ -75,7 +75,7 @@ export const GoalCommands = {
   addPhoto: (id: GoalId, file: Blob) =>
     attempt(async () => {
       const { image, size } = await shrinkPhoto(file);
-      const photo = { ...size, id: PhotoId(`${Clock.now().getTime()}-${uuid()}`) };
+      const photo = { ...size, id: PhotoRules.newId(Clock.now()) };
       await PhotoFiles.keep(photo.id, image);
       return submit("photo.add", id, { photo });
     }, strings.t("photos.unreadable")),

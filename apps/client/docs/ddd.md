@@ -146,7 +146,7 @@ Only `access/application` imports `@simplewebauthn/browser`.
 - Between unlocking and locking, the key itself stays in IndexedDB so that a reload doesn't ask again. The browser won't hand it out, and it is deleted at the same time the session ends.
 - If the server can't be told about a lock, it is told before anything else next time.
 
-**The queue** (`#shared/sync`) is `@tanstack/offline-transactions` with the vault as its storage. It sends one batch at a time, in order, and tries again for as long as it takes. Only one tab can keep a queue. Another tab works, but needs a connection until the first one closes and it takes over.
+**The queue** (`#shared/sync`) is `@tanstack/offline-transactions` with the vault as its storage. It sends one batch at a time, in order, and tries again for as long as it takes. A change is on screen a few milliseconds before it is in the vault, because browsers only store things in the background. A page killed within that moment loses it. Only one tab can keep a queue. Another tab works, but needs a connection until the first one closes and it takes over.
 
 **The service worker** (`src/service-worker/sw.js`) opens the app without a connection. The page itself always comes from the network when it can, so a new version shows up at once. It never touches `/api`.
 

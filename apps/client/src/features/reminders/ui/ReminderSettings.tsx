@@ -1,3 +1,4 @@
+import { ReminderRules } from "@voila/domain";
 import { useState } from "react";
 import { ReminderCommands } from "#features/reminders/application";
 import { useReminders } from "#features/reminders/data";
@@ -8,6 +9,7 @@ import { Button } from "#shared/ui";
 export const ReminderSettings = () => {
   const t = useT(strings);
   const { data } = useReminders();
+  const days = new Intl.ListFormat("en").format(ReminderRules.DAYS_BEFORE.map((day) => t(`day.before${day}`)));
   const [busy, setBusy] = useState(false);
 
   const run = async (work: () => Promise<unknown>) => {
@@ -19,7 +21,7 @@ export const ReminderSettings = () => {
   return (
     <section>
       <h2 className="font-semibold text-lg">{t("title")}</h2>
-      <p className="text-muted text-sm">{t("text")}</p>
+      <p className="text-muted text-sm">{t("text", { days })}</p>
       {data?.state === "off" && (
         <Button kind="quiet" disabled={busy} onClick={() => void run(() => ReminderCommands.turnOn(data.publicKey))}>
           {busy ? t("turningOn") : t("turnOn")}

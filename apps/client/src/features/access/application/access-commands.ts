@@ -5,6 +5,7 @@ import {
   startAuthentication,
   startRegistration,
 } from "@simplewebauthn/browser";
+import { AccessRules } from "@voila/domain";
 import type { AccessStatus, Ceremony, LockAfter, Passkey, PasskeyId } from "@voila/types";
 import { differenceInMilliseconds, parseISO } from "date-fns";
 import { AccessCache, PasskeySecret, PendingLock } from "#features/access/data";
@@ -149,7 +150,7 @@ export const AccessCommands = {
       const status = await request<AccessStatus>("PUT", "/settings", { lockAfter });
       AccessCache.setSettings({ lockAfter });
       AccessCache.setVisit({ ...status, session: "live" });
-      if (status.locksAt) await Vault.setLock(AccessEntity.lockMs(lockAfter), parseISO(status.locksAt));
+      if (status.locksAt) await Vault.setLock(AccessRules.lockMs(lockAfter), parseISO(status.locksAt));
       return status;
     }),
 } as const;

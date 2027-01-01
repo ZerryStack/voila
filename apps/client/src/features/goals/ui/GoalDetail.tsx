@@ -1,3 +1,4 @@
+import { BackupRules } from "@voila/domain";
 import type { Goal } from "@voila/types";
 import { useState } from "react";
 import { Link } from "wouter";
@@ -119,7 +120,7 @@ export const GoalDetail = ({ goal, onRemoved }: { goal: Goal; onRemoved: () => v
       <ConfirmDialog
         open={asking}
         title={t("goal.removeTitle")}
-        text={t("goal.removeText", { title: goal.title })}
+        text={t("goal.removeText", { title: goal.title, days: BackupRules.KEPT_DAYS })}
         confirm={t("goal.removeConfirm")}
         cancel={t("common.cancel")}
         onConfirm={() => void remove()}

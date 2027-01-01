@@ -1,6 +1,12 @@
+import type { ReminderDay } from "@voila/domain";
+
 export const en = {
   title: "Reminders",
-  text: "A notification a week before a target date, the day before, and on the day.",
+  text: "For a target date, you get a notification {{days}}.",
+  day: { before7: "a week before", before1: "the day before", before0: "on the day" } satisfies Record<
+    `before${ReminderDay}`,
+    string
+  >,
   turnOn: "Turn on reminders",
   turningOn: "Turning on…",
   on: "On for this device.",

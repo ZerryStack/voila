@@ -103,6 +103,8 @@ Entities are pure: they don't inject repositories or read the clock. A service l
 
 The rules about goals are in `GoalRules`, in `@voila/domain`, because the client runs them as well. `GoalRules.apply(goal, command, now)` is the whole of it: what a goal looks like after a command, or a `RuleError` that says why not.
 
+`@voila/domain` is for a rule that both sides need, and only then: how long a visit lasts, which goals a backup would bring back, what makes a goal finished, in progress or someday, photo IDs, and when reminders go out. A rule that one side needs stays in that side's `domain/`.
+
 Rules worth knowing, because they are easy to break by accident:
 
 - A goal is finished when `finishedOn` is set. There is no second status field that could disagree with it.

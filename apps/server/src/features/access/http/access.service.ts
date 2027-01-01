@@ -1,3 +1,4 @@
+import { AccessRules } from "@voila/domain";
 import type { AccessSettings, AccessStatus, Ceremony, LockAfter, NewPasskey, Passkey, PasskeyId } from "@voila/types";
 import { inject } from "#di";
 import {
@@ -49,7 +50,7 @@ const spendChallenge = async (answer: Ceremony, purpose: ChallengePurpose) => {
 const openSession = async (passkeyId: PasskeyId, lockAfter: LockAfter): Promise<Unlocked> => {
   const token = AccessEntity.newToken();
   const unlockedAt = now();
-  const endsAt = AccessEntity.endsAt(unlockedAt, lockAfter);
+  const endsAt = AccessRules.endsAt(unlockedAt, lockAfter);
   await repo().createSession({ tokenHash: AccessEntity.hashToken(token), passkeyId, unlockedAt, endsAt });
   return { token, endsAt };
 };
@@ -124,7 +125,7 @@ export const AccessService = {
   /** Applies to this visit as well, still counted from when it was unlocked. */
   setLockAfter: async (token: string | undefined, lockAfter: LockAfter): Promise<{ endsAt: Date }> => {
     const session = await requireSession(token);
-    const endsAt = AccessEntity.endsAt(session.unlockedAt, lockAfter);
+    const endsAt = AccessRules.endsAt(session.unlockedAt, lockAfter);
     await write(async () => {
       await repo().setLockAfter(lockAfter);
       await repo().setSessionEnd(session.tokenHash, endsAt);

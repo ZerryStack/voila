@@ -1,3 +1,4 @@
+import { BackupRules } from "@voila/domain";
 import type { Goal, Photo } from "@voila/types";
 import { useEffect, useRef, useState } from "react";
 import { GoalCommands } from "#features/goals/application";
@@ -104,7 +105,7 @@ export const PhotoGallery = ({ goal }: { goal: Goal }) => {
       <ConfirmDialog
         open={removing !== null}
         title={t("photos.removeTitle")}
-        text={t("photos.removeText")}
+        text={t("photos.removeText", { days: BackupRules.KEPT_DAYS })}
         confirm={t("photos.remove")}
         cancel={t("common.cancel")}
         onConfirm={() => {

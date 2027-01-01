@@ -1,3 +1,4 @@
+import { BackupRules } from "@voila/domain";
 import type { LocalDate } from "@voila/types";
 import { useState } from "react";
 import { BackupCommands } from "#features/backups/application";
@@ -53,7 +54,7 @@ export const BackupSettings = () => {
       </section>
       <section>
         <h2 className="font-semibold text-lg">{t("backups")}</h2>
-        <p className="text-muted text-sm">{t("backupsText")}</p>
+        <p className="text-muted text-sm">{t("backupsText", { days: BackupRules.KEPT_DAYS })}</p>
         {days?.length === 0 && <p className="pt-2 text-base">{t("none")}</p>}
         <ul>
           {days?.slice(0, all ? undefined : FEW).map((day) => (

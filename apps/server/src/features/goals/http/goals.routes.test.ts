@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "bun:test";
+import { PhotoRules } from "@voila/domain";
 import { createCommand } from "@voila/domain/testing";
-import { PhotoEntity } from "#features/goals/domain";
 import { goalsRoutes, photosRoutes } from "#features/goals/http";
 import { GoalsService } from "#features/goals/http/goals.service";
 import { publicApp } from "#shared/http";
@@ -11,7 +11,7 @@ const app = publicApp().route("/goals", goalsRoutes).route("/photos", photosRout
 beforeEach(() => void setupFakes());
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
-const address = `/api/photos/${PhotoEntity.newId(new Date("2027-01-01"))}`;
+const address = `/api/photos/${PhotoRules.newId(new Date("2027-01-01"))}`;
 const upload = (image = JPEG, type = "image/jpeg") =>
   app.request(address, { method: "PUT", headers: { Origin: ORIGIN, "Content-Type": type }, body: image });
 

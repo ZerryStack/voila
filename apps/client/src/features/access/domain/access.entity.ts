@@ -1,16 +1,7 @@
-import type { AccessStatus, LockAfter } from "@voila/types";
-import { differenceInMilliseconds, hoursToMilliseconds, minutesToMilliseconds, parseISO } from "date-fns";
-
-const LOCK_MS: Record<LockAfter, number> = {
-  "15_minutes": minutesToMilliseconds(15),
-  "1_hour": hoursToMilliseconds(1),
-  "1_day": hoursToMilliseconds(24),
-};
+import type { AccessStatus } from "@voila/types";
+import { differenceInMilliseconds, parseISO } from "date-fns";
 
 export const AccessEntity = {
-  /** How long a visit lasts. Needed here for when the server isn't there to say. */
-  lockMs: (lockAfter: LockAfter): number => LOCK_MS[lockAfter],
-
   /** How long until this visit locks. Zero once it should have. Null when it isn't unlocked. */
   locksIn: (status: AccessStatus, now: Date): number | null =>
     status.state === "signed_in" && status.locksAt
