@@ -86,6 +86,16 @@ test("a deleted goal is out of sight at once, and erased later without being for
   expect((await goals.changes(0)).deleted).toEqual([goal.id]);
 });
 
+test("a goal that comes back gets its photos back from the deleted one", async () => {
+  const photos = [photo(1_700_000_000_000)];
+  const gone = make({ photos });
+  await save(gone);
+  await write(() => goals.remove(gone.id, now));
+  const back = make({ photos });
+  await save(back);
+  expect(await goals.list()).toEqual([back]);
+});
+
 test("removing a goal that isn't there changes nothing for anyone", async () => {
   await write(() => goals.remove(make().id, now));
   expect(await goals.changes(0)).toMatchObject({ goals: [], deleted: [] });
