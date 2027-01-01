@@ -1,6 +1,8 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
 [build]
+  # The whole monorepo. Without this, Netlify guesses apps/client and then finds neither the API nor the migrations.
+  base = "/"
   command = "bun run typecheck && bun test && bun run build"
   publish = "apps/client/dist"
 
