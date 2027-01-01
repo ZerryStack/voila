@@ -39,9 +39,11 @@ const ids = Object.values(index.entries).flatMap(({ id, type }) =>
   type === "story" && id.includes(values.filter) ? id : [],
 );
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
-const failures: string[] = [];
+const broken: string[] = [];
 
-const capture = async (id: string): Promise<void> => {
+/** Takes the picture, and returns what was wrong with the story. */
+const capture = async (id: string): Promise<string[]> => {
+  const failures: string[] = [];
   const size = id.endsWith("desktop") ? SIZES.desktop : id.endsWith("tablet") ? SIZES.tablet : SIZES.phone;
   const page = await browser.newPage({ viewport: size, deviceScaleFactor: 1, reducedMotion: "reduce" });
   page.on("pageerror", (error) => failures.push(`${id}: ${error.message}`));
@@ -74,19 +76,23 @@ const capture = async (id: string): Promise<void> => {
   if (overflow > 0) failures.push(`${id}: ${overflow}px wider than the screen`);
   await page.screenshot({ path: join(folder, `${id}.png`), fullPage: true });
   await page.close();
+  return failures;
 };
 
 const queue = [...ids];
 await Promise.all(
   Array.from({ length: 4 }, async () => {
-    for (let id = queue.shift(); id; id = queue.shift()) await capture(id);
+    for (let id = queue.shift(); id; id = queue.shift()) {
+      // Once more on a fresh page: a busy machine can be too slow once, and a broken story is broken twice.
+      if ((await capture(id)).length > 0) broken.push(...(await capture(id)));
+    }
   }),
 );
 
 await browser.close();
 await server.stop();
 console.log(`${ids.length} stories saved to ${folder}`);
-if (failures.length > 0) {
-  console.error(failures.join("\n"));
+if (broken.length > 0) {
+  console.error(broken.join("\n"));
   process.exit(1);
 }

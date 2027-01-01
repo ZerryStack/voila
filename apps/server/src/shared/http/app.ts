@@ -2,8 +2,6 @@ import { zValidator } from "@hono/zod-validator";
 import type { ApiError } from "@voila/types";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { every } from "hono/combine";
-import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import type { ZodType } from "zod";
 import { inject } from "#di";
@@ -75,17 +73,9 @@ export const query = <T extends ZodType>(schema: T) =>
     if (!result.success) return c.json<ApiError>({ code: "invalid_input", message: "That address isn't right." }, 400);
   });
 
-/** Lets through a body of one type, up to a size. */
-export const file = (type: string, maxSize: number, tooBig: string) =>
-  every(
-    createMiddleware(async (c, next) => {
-      if (c.req.header("Content-Type") !== type) {
-        return c.json<ApiError>({ code: "invalid_input", message: "That kind of file can't be used." }, 400);
-      }
-      return next();
-    }),
-    bodyLimit({ maxSize, onError: (c) => c.json<ApiError>({ code: "invalid_input", message: tooBig }, 413) }),
-  );
+/** Lets through a body up to a size. What kind of file it is shows in its bytes, so that is for the service to say. */
+export const file = (maxSize: number, tooBig: string) =>
+  bodyLimit({ maxSize, onError: (c) => c.json<ApiError>({ code: "invalid_input", message: tooBig }, 413) });
 
 /** Reads IDs from the address. An address that can't be one of ours is simply not found. */
 export const params = <T extends ZodType>(schema: T) =>

@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import { GoalRules } from "@voila/domain";
 import { createCommand } from "@voila/domain/testing";
-import { EntryId, type Goal, LocalDate, PhotoId, StepId } from "@voila/types";
+import { EntryId, FileId, type Goal, LocalDate, StepId } from "@voila/types";
 import { addDays } from "date-fns";
 import { inject } from "#di";
 import { DrizzleGoalRepository } from "#features/goals/db";
@@ -11,7 +11,7 @@ import { setupDatabase } from "#testing";
 const now = new Date("2027-01-01T12:00:00Z");
 const goals = new DrizzleGoalRepository();
 const uuid = () => crypto.randomUUID();
-const photo = (time: number) => ({ id: PhotoId(`${time}-00000000-0000-4000-8000-000000000000`), width: 4, height: 3 });
+const photo = (time: number) => ({ id: FileId(`${time}-00000000-0000-4000-8000-000000000000`), width: 4, height: 3 });
 const make = (over: Partial<Goal> = {}): Goal => {
   const steps = ["One", "Two"].map((text) => ({ id: StepId(uuid()), text }));
   const goal = GoalRules.apply(null, createCommand({ targetOn: LocalDate("2027-06-02"), countTo: 12, steps }), now);

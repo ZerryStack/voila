@@ -1,7 +1,6 @@
 import type { Photo } from "@voila/types";
 import { useState } from "react";
-import { PhotoFiles } from "#features/goals/data";
-import { PhotoInfo } from "#features/goals/domain";
+import { PendingFiles } from "#features/files";
 import { strings } from "#features/goals/language";
 import { useConnection } from "#shared/api";
 import { useT } from "#shared/hooks";
@@ -31,7 +30,7 @@ const Picture = ({ photo, alt, className, explain = false }: Props) => {
   }
   return (
     <img
-      src={PhotoFiles.address(photo.id) ?? PhotoInfo.address(photo.id)}
+      src={PendingFiles.address(photo.id)}
       alt={alt}
       width={photo.width}
       height={photo.height}

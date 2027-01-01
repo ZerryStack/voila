@@ -5,9 +5,10 @@ import { accessRepoToken, passkeyVerifierToken } from "#features/access/domain";
 import { CookieSessionGate } from "#features/access/http";
 import { NetlifyBlobsBackupStore } from "#features/backups/adapters";
 import { backupStoreToken } from "#features/backups/domain";
-import { NetlifyBlobsPhotoStore } from "#features/goals/adapters";
+import { NetlifyBlobsFileStore } from "#features/files/adapters";
+import { fileStoreToken } from "#features/files/domain";
 import { DrizzleGoalRepository } from "#features/goals/db";
-import { goalRepoToken, photoStoreToken } from "#features/goals/domain";
+import { goalRepoToken } from "#features/goals/domain";
 import { WebPushSender } from "#features/reminders/adapters";
 import { DrizzleReminderRepository } from "#features/reminders/db";
 import { pushSenderToken, reminderRepoToken } from "#features/reminders/domain";
@@ -32,7 +33,7 @@ export function register(): void {
   provide(passkeyVerifierToken, () => new SimpleWebAuthnPasskeyVerifier());
 
   provide(goalRepoToken, () => new DrizzleGoalRepository());
-  provide(photoStoreToken, () => new NetlifyBlobsPhotoStore());
+  provide(fileStoreToken, () => new NetlifyBlobsFileStore());
 
   provide(backupStoreToken, () => new NetlifyBlobsBackupStore());
 

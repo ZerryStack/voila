@@ -1,8 +1,8 @@
 import { createCollection } from "@tanstack/react-db";
 import { GoalRules } from "@voila/domain";
 import { type Goal, type GoalCommand, GoalCommandSchema, type GoalId } from "@voila/types";
+import { PendingFiles } from "#features/files";
 import { createGoalsFeed } from "#features/goals/data/goals.feed";
-import { PhotoFiles } from "#features/goals/data/photo-files";
 import { Memory, request } from "#shared/api";
 import { Clock } from "#shared/lib";
 import { CommandQueue } from "#shared/sync";
@@ -30,7 +30,7 @@ CommandQueue.register<GoalCommand>({
       else if (before && after) goalsCollection.update(before.id, (draft) => void Object.assign(draft, after));
     };
   },
-  ahead: (command) => (command.type === "photo.add" ? PhotoFiles.send(command.photo.id) : null),
+  ahead: (command) => (command.type === "photo.add" ? PendingFiles.send(command.photo.id) : null),
   pull: goalsFeed.pull,
   about: (command) => goalsCollection.get(command.goalId)?.title ?? ("title" in command ? command.title : ""),
 });

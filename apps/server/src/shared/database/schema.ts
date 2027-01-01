@@ -3,11 +3,11 @@ import type {
   CommandId,
   EntryId,
   ErrorCode,
+  FileId,
   GoalId,
   LocalDate,
   LockAfter,
   PasskeyId,
-  PhotoId,
   StepId,
 } from "@voila/types";
 import { sql } from "drizzle-orm";
@@ -125,7 +125,7 @@ export const goalEntries = pgTable(
 export const goalPhotos = pgTable(
   "goal_photos",
   {
-    id: text("id").$type<PhotoId>().primaryKey(),
+    id: text("id").$type<FileId>().primaryKey(),
     goalId: ofGoal(),
     width: integer("width").notNull(),
     height: integer("height").notNull(),

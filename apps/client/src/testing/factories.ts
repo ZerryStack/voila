@@ -4,13 +4,13 @@ import {
   AreaSchema,
   type Entry,
   EntryId,
+  FileId,
   type Goal,
   GoalId,
   LocalDate,
   type Passkey,
   PasskeyId,
   type Photo,
-  PhotoId,
   type Step,
   StepId,
 } from "@voila/types";
@@ -53,7 +53,7 @@ export const makeEntry = (over: Partial<Entry> = {}): Entry => ({
 });
 
 export const makePhoto = (over: Partial<Photo> = {}): Photo => ({
-  id: PhotoId(`${faker.date.recent({ days: 300 }).getTime()}-${faker.string.uuid()}`),
+  id: FileId(`${faker.date.recent({ days: 300 }).getTime()}-${faker.string.uuid()}`),
   ...faker.helpers.arrayElement([
     { width: 1600, height: 1200 },
     { width: 1200, height: 1600 },

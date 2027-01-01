@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { InstantSchema, LocalDateSchema } from "#dates";
 import { AreaSchema } from "#enums";
-import { EntryIdSchema, GoalIdSchema, PhotoIdSchema, StepIdSchema } from "#ids";
+import { EntryIdSchema, FileIdSchema, GoalIdSchema, StepIdSchema } from "#ids";
 
 export const StepSchema = z.object({ id: StepIdSchema, text: z.string(), done: z.boolean() });
 export type Step = z.infer<typeof StepSchema>;
@@ -20,7 +20,7 @@ export const PhotoSizeSchema = z.object({
   height: z.coerce.number().int().min(1).max(10_000),
 });
 export type PhotoSize = z.infer<typeof PhotoSizeSchema>;
-export const PhotoSchema = PhotoSizeSchema.extend({ id: PhotoIdSchema });
+export const PhotoSchema = PhotoSizeSchema.extend({ id: FileIdSchema });
 export type Photo = z.infer<typeof PhotoSchema>;
 
 /** The most photos one goal can have. */

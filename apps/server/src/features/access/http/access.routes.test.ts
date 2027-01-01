@@ -4,7 +4,8 @@ import { addMinutes } from "date-fns";
 import { FakePasskeyVerifier } from "#features/access/domain";
 import { passkeyRoutes, publicAccessRoutes, settingsRoutes } from "#features/access/http";
 import { backupsRoutes } from "#features/backups/http";
-import { goalCommands, goalsRoutes, photosRoutes } from "#features/goals/http";
+import { filesRoutes } from "#features/files/http";
+import { goalCommands, goalsRoutes } from "#features/goals/http";
 import { remindersRoutes } from "#features/reminders/http";
 import { commandRoutes } from "#shared/commands";
 import { privateApp, publicApp } from "#shared/http";
@@ -14,7 +15,7 @@ const open = publicApp().route("/access", publicAccessRoutes);
 const closed = privateApp()
   .route("/commands", commandRoutes(goalCommands))
   .route("/goals", goalsRoutes)
-  .route("/photos", photosRoutes)
+  .route("/files", filesRoutes)
   .route("/backups", backupsRoutes)
   .route("/reminders", remindersRoutes)
   .route("/passkeys", passkeyRoutes)

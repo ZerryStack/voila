@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { BackupSchema, type Goal, LocalDate, type LockAfter, PhotoIdSchema } from "@voila/types";
+import { BackupSchema, FileIdSchema, type Goal, LocalDate, type LockAfter } from "@voila/types";
 import { AccessRules } from "#access-rules";
 import { BackupRules } from "#backup-rules";
+import { FileRules } from "#file-rules";
 import { GoalRules } from "#goal-rules";
 import { GoalStatus } from "#goal-status";
-import { PhotoRules } from "#photo-rules";
 import { ReminderRules } from "#reminder-rules";
 import { createCommand } from "#testing";
 
@@ -44,10 +44,10 @@ test.each([
   expect(all.filter((status) => GoalStatus[status](goal))).toEqual([expected]);
 });
 
-test("a photo's ID is a valid one, and remembers when it was added", () => {
-  const id = PhotoRules.newId(now);
-  expect(PhotoIdSchema.safeParse(id).success).toBe(true);
-  expect(PhotoRules.addedAt(id)).toEqual(now);
+test("a file's ID is a valid one, and remembers when it was added", () => {
+  const id = FileRules.newId(now);
+  expect(FileIdSchema.safeParse(id).success).toBe(true);
+  expect(FileRules.addedAt(id)).toEqual(now);
 });
 
 test("only goals in progress are due, and only on the days that count", () => {
@@ -58,4 +58,10 @@ test("only goals in progress are due, and only on the days that count", () => {
   expect(["2027-03-13", "2027-03-09"].map((day) => due(day))).toEqual([null, null]);
   expect(due("2027-03-10", { someday: true })).toBeNull();
   expect(due("2027-03-10", { finishedOn: today })).toBeNull();
+});
+
+test("a file is known by how it starts, not by what it is called", () => {
+  expect(FileRules.typeOf(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
+  expect(FileRules.typeOf(new TextEncoder().encode("<svg onload=alert(1)>"))).toBeNull();
+  expect(FileRules.typeOf(new Uint8Array())).toBeNull();
 });

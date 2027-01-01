@@ -1,9 +1,10 @@
 import { BackupRules, GoalRules } from "@voila/domain";
-import type { Backup, GoalChanges, GoalCommand, ImportResult, PhotoId } from "@voila/types";
+import type { Backup, GoalChanges, GoalCommand, ImportResult } from "@voila/types";
 import { inject } from "#di";
-import { goalRepoToken, PhotoEntity, photoStoreToken } from "#features/goals/domain";
+import { fileStoreToken } from "#features/files/domain";
+import { goalRepoToken } from "#features/goals/domain";
 import { write } from "#shared/database";
-import { BusinessLogicError, clockToken, EntityNotFoundError } from "#shared/domain";
+import { BusinessLogicError, clockToken } from "#shared/domain";
 
 const save = async (command: GoalCommand): Promise<void> => {
   const repo = inject(goalRepoToken);
@@ -30,26 +31,15 @@ export const GoalsService = {
 
   addPhoto: (command: GoalCommand & { type: "photo.add" }): Promise<void> =>
     write(async () => {
-      if (!(await inject(photoStoreToken).has(command.photo.id))) {
+      if (!(await inject(fileStoreToken).has(command.photo.id))) {
         throw new BusinessLogicError("That photo never arrived. Add it again.");
       }
       await save(command);
     }),
 
-  /** Comes before the command that gives it to a goal. If that never follows, the backup workflow clears it away. */
-  storePhoto: async (id: PhotoId, image: ArrayBuffer): Promise<void> => {
-    PhotoEntity.check(image);
-    await inject(photoStoreToken).put(id, image);
-  },
-  photo: async (id: PhotoId): Promise<ArrayBuffer> => {
-    const image = await inject(photoStoreToken).get(id);
-    if (!image) throw new EntityNotFoundError("That photo is gone.");
-    return image;
-  },
-
   /** Adds the goals that aren't here. It never changes one that is, so importing twice is harmless. */
   importBackup: async (backup: Backup): Promise<ImportResult> => {
-    const stored = new Set(await inject(photoStoreToken).list());
+    const stored = new Set(await inject(fileStoreToken).list());
     return write(async () => {
       const repo = inject(goalRepoToken);
       const here = await repo.list();

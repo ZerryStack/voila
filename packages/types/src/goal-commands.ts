@@ -3,7 +3,7 @@ import { commandBase } from "#commands";
 import { LocalDateSchema } from "#dates";
 import { AreaSchema } from "#enums";
 import { PhotoSchema } from "#goals";
-import { EntryIdSchema, GoalIdSchema, PhotoIdSchema, StepIdSchema } from "#ids";
+import { EntryIdSchema, FileIdSchema, GoalIdSchema, StepIdSchema } from "#ids";
 
 const title = z.string().trim().min(1, "Give the goal a name.").max(120, "Keep the name under 120 characters.");
 const longText = z.string().trim().max(4000, "Keep this under 4,000 characters.");
@@ -55,7 +55,7 @@ export const GoalCommandSchema = z.discriminatedUnion("type", [
   goal("entry.remove", { entryId: EntryIdSchema }),
   /** The picture itself is sent before this. */
   goal("photo.add", { photo: PhotoSchema }),
-  goal("photo.remove", { photoId: PhotoIdSchema }),
+  goal("photo.remove", { photoId: FileIdSchema }),
 ]);
 export type GoalCommand = z.infer<typeof GoalCommandSchema>;
 export type GoalCommandOf<T extends GoalCommand["type"]> = Extract<GoalCommand, { type: T }>;

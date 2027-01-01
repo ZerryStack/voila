@@ -61,6 +61,7 @@ apps/client/
 | `memories`  | Something finished around today in an earlier year                                             | domain, ui              |
 | `backups`   | The download file and how it is read back, importing, and restoring a daily backup             | all four                |
 | `reminders` | Whether this device gets notifications, and turning them on and off                            | all four                |
+| `files`     | Files waiting to be uploaded, and the address to open one from                                 | domain, data            |
 | `sync`      | The banner that says what isn't synced yet, and the offline setting                            | domain, ui              |
 
 `stack`, `timeline`, `year` and `memories` are ways of looking at the same list, so they depend on `goals`. They leave each other alone, with one exception: `year` reads `StackView` from `stack/domain`, so that the image it saves has the same pile as the home screen. `goals` depends on none of them. Keep the graph one-way: if two features need each other, the shared part is a third feature or belongs in `shared/`.

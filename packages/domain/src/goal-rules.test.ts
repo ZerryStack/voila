@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { EntryId, type Goal, type GoalCommand, LocalDate, PhotoId, StepId } from "@voila/types";
+import { EntryId, FileId, type Goal, type GoalCommand, LocalDate, StepId } from "@voila/types";
 import { GoalRules } from "#goal-rules";
 import { createCommand, makeCommand, winCommand } from "#testing";
 
@@ -88,7 +88,7 @@ test("notes are kept by day, whatever order they arrive in", () => {
 
 test("a goal has room for six photos", () => {
   const photo = (time: number) =>
-    makeCommand("photo.add", goal.id, { photo: { id: PhotoId(`${time}-x`), width: 4, height: 3 } });
+    makeCommand("photo.add", goal.id, { photo: { id: FileId(`${time}-x`), width: 4, height: 3 } });
   const full = run(goal, ...[1, 2, 3, 4, 5, 6].map(photo));
   expect(() => run(full, photo(7))).toThrow("6 photos");
 });

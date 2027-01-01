@@ -1,10 +1,10 @@
 import {
+  type FileId,
   type Goal,
   type GoalCommand,
   type GoalCommandOf,
   LocalDate,
   PHOTO_LIMIT,
-  type PhotoId,
   type SavedGoal,
 } from "@voila/types";
 import { addDays } from "date-fns";
@@ -141,7 +141,7 @@ export const GoalRules = {
   },
 
   /** From a backup, with new IDs, keeping only the photos that can still be shown. */
-  restore: (saved: SavedGoal, newId: () => string, canShow: (id: PhotoId) => boolean): Goal => ({
+  restore: (saved: SavedGoal, newId: () => string, canShow: (id: FileId) => boolean): Goal => ({
     ...saved,
     id: newId() as Goal["id"],
     steps: saved.steps.map(({ text, done }) => ({ id: newId() as Goal["steps"][number]["id"], text, done })),

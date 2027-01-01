@@ -1,8 +1,8 @@
 import { BackupRules } from "@voila/domain";
-import { type Backup, BackupSchema, type Goal, type LocalDate, type PhotoId, PhotoIdSchema } from "@voila/types";
+import { type Backup, BackupSchema, type FileId, FileIdSchema, type Goal, type LocalDate } from "@voila/types";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
-export type Photos = Map<PhotoId, Uint8Array<ArrayBuffer>>;
+export type Photos = Map<FileId, Uint8Array<ArrayBuffer>>;
 
 const GOALS = "goals.json";
 const PHOTO = /^photos\/(.+)\.jpg$/;
@@ -42,13 +42,13 @@ export const BackupFile = {
     if (!goals) throw new NotABackup();
     const photos: Photos = new Map();
     for (const [name, image] of Object.entries(files)) {
-      const id = PhotoIdSchema.safeParse(PHOTO.exec(name)?.[1]);
+      const id = FileIdSchema.safeParse(PHOTO.exec(name)?.[1]);
       if (id.success) photos.set(id.data, image);
     }
     return { backup: read(goals), photos };
   },
 
   /** The photos worth sending: the ones on goals that aren't here. */
-  photosToSend: (backup: Backup, here: readonly Goal[]): PhotoId[] =>
+  photosToSend: (backup: Backup, here: readonly Goal[]): FileId[] =>
     BackupRules.missing(backup, here).flatMap(({ photos }) => photos.map(({ id }) => id)),
 } as const;
