@@ -1,5 +1,4 @@
-import { LocalDate, LockAfterSchema, type Passkey } from "@voila/types";
-import { format, parseISO } from "date-fns";
+import { LockAfterSchema, type Passkey } from "@voila/types";
 import { type ReactNode, useState } from "react";
 import { AccessCommands } from "#features/access/application";
 import { useAccessSettings, usePasskeys } from "#features/access/data";
@@ -34,7 +33,7 @@ export const AccessSettings = ({ data }: { data: ReactNode }) => {
                 <span className="block text-muted text-sm">
                   {passkey.lastUsedAt
                     ? t("settings.used", {
-                        day: Day.long(LocalDate(format(parseISO(passkey.lastUsedAt), "yyyy-MM-dd"))),
+                        day: Day.long(Day.of(passkey.lastUsedAt)),
                       })
                     : t("settings.never")}
                 </span>

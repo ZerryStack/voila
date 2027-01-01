@@ -23,6 +23,7 @@ const meta = preview.meta({
 const desktop = { viewport: { value: "desktop" } };
 
 export const Home = meta.story({});
+export const HomeTablet = meta.story({ globals: { viewport: { value: "tablet" } } });
 export const HomeDesktop = meta.story({ globals: desktop });
 export const HomeFirstRun = meta.story({ beforeEach: ({ msw }) => msw.use(MockApi.get("/goals", [])) });
 export const HomeFirstRunDesktop = meta.story({

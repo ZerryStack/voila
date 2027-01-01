@@ -15,7 +15,11 @@ const { values, positionals } = parseArgs({
 });
 const folder = positionals[0] ?? "screenshots";
 const built = join(import.meta.dir, "..", "storybook-static");
-const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 860 } };
+const SIZES = {
+  phone: { width: 390, height: 844 },
+  tablet: { width: 834, height: 1112 },
+  desktop: { width: 1280, height: 860 },
+};
 
 if (!values["no-build"]) await Bun.$`bun run build-storybook`.cwd(join(import.meta.dir, ".."));
 await mkdir(folder, { recursive: true });
@@ -38,7 +42,7 @@ const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: p
 const failures: string[] = [];
 
 const capture = async (id: string): Promise<void> => {
-  const size = id.endsWith("desktop") ? SIZES.desktop : SIZES.phone;
+  const size = id.endsWith("desktop") ? SIZES.desktop : id.endsWith("tablet") ? SIZES.tablet : SIZES.phone;
   const page = await browser.newPage({ viewport: size, deviceScaleFactor: 1, reducedMotion: "reduce" });
   page.on("pageerror", (error) => failures.push(`${id}: ${error.message}`));
   // Storybook says how a story ended on its channel, play function included. Listen from before it starts.

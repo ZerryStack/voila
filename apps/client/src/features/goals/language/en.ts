@@ -6,6 +6,8 @@ export const en = {
     empty: "Nothing in progress. Add a goal when you're ready.",
     progress: "{{done}} of {{total}}",
     next: "Next: {{step}}",
+    by: "{{area}}, by {{day}}",
+    added: "{{area}}, added {{day}}",
   },
   form: {
     add: "Add a goal",

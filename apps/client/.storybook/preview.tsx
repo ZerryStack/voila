@@ -12,6 +12,7 @@ import { apiHandlers, TODAY } from "#testing";
 /** Shown by the toolbar, and used by scripts/screenshots.ts. */
 const viewports = {
   phone: { name: "Phone", styles: { width: "390px", height: "844px" } },
+  tablet: { name: "Tablet", styles: { width: "834px", height: "1112px" } },
   desktop: { name: "Desktop", styles: { width: "1280px", height: "860px" } },
 };
 

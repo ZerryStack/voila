@@ -30,8 +30,8 @@ export const Timeline = ({ goals }: { goals: readonly Goal[] }) => {
             {inYear.map((goal) => (
               <li key={goal.id} className="border-line border-b">
                 <Link href={`/goals/${goal.id}`} className="group flex items-start gap-3.5 py-3.5">
-                  <Stone className={cn("h-11 w-14", AreaInfo.color(goal.area))}>
-                    <span className="font-semibold text-sm">{Day.month(goal.finishedOn)}</span>
+                  <Stone className={cn("h-11 w-16", AreaInfo.color(goal.area))}>
+                    <span className="font-semibold text-sm">{Day.short(goal.finishedOn)}</span>
                   </Stone>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="break-words font-semibold text-base group-hover:underline">{goal.title}</span>

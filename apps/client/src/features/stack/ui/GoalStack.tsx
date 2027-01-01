@@ -4,7 +4,7 @@ import { AreaInfo } from "#features/goals";
 import { StackView } from "#features/stack/domain";
 import { strings } from "#features/stack/language";
 import { useT } from "#shared/hooks";
-import { cn } from "#shared/lib";
+import { cn, Day } from "#shared/lib";
 import { ButtonLink, Stone } from "#shared/ui";
 
 /** A year of finished goals, one stone each. */
@@ -32,9 +32,12 @@ export const GoalStack = ({ goals, year }: { goals: readonly Goal[]; year: numbe
               <Link href={`/goals/${goal.id}`} className="block transition-transform hover:-translate-y-0.5">
                 <Stone
                   shape={shape}
-                  className={cn("h-12 px-5 text-ink", stones.length < 8 && "md:h-16", AreaInfo.color(goal.area))}
+                  className={cn("h-14 px-[14%] text-ink", stones.length < 8 && "md:h-16", AreaInfo.color(goal.area))}
                 >
-                  <span className="truncate font-semibold text-base">{goal.title}</span>
+                  <span className="flex min-w-0 flex-col items-center leading-tight">
+                    <span className="max-w-full truncate font-semibold text-base leading-tight">{goal.title}</span>
+                    <span className="text-sm leading-tight">{Day.short(goal.finishedOn)}</span>
+                  </span>
                 </Stone>
               </Link>
             </li>
