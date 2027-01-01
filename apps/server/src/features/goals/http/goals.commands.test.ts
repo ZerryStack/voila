@@ -1,8 +1,9 @@
 import { beforeEach, expect, test } from "bun:test";
-import { PhotoRules } from "@voila/domain";
+import { FileRules } from "@voila/domain";
 import { createCommand, makeCommand, winCommand } from "@voila/domain/testing";
 import { BackupSchema, type Goal, type GoalCommand, GoalId, LocalDate, StepId } from "@voila/types";
 import { inject } from "#di";
+import { FilesService } from "#features/files/http/files.service";
 import { goalRepoToken } from "#features/goals/domain";
 import { goalCommands } from "#features/goals/http";
 import { GoalsService } from "#features/goals/http/goals.service";
@@ -70,10 +71,10 @@ test("a deleted goal stays deleted, whatever a slow device says", async () => {
 
 test("a photo has to arrive before the goal that gets it", async () => {
   const create = createCommand();
-  const photo = { id: PhotoRules.newId(now), width: 4, height: 3 };
+  const photo = { id: FileRules.newId(now), width: 4, height: 3 };
   const add = () => makeCommand("photo.add", create.goalId, { photo });
   expect((await submit(create, add()))[1]).toMatchObject({ status: "rejected" });
-  await GoalsService.storePhoto(photo.id, new Uint8Array([0xff, 0xd8, 0xff]).buffer);
+  await FilesService.upload(photo.id, new Uint8Array([0xff, 0xd8, 0xff]).buffer);
   expect(await submit(add())).toMatchObject([{ status: "applied" }]);
   expect((await list())[0]?.photos).toEqual([photo]);
 });

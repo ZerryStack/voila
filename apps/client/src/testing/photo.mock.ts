@@ -1,4 +1,4 @@
-import type { PhotoId } from "@voila/types";
+import type { FileId } from "@voila/types";
 
 const SKIES = [
   ["#93bde4", "#f2c14e", "#2c5c54"],
@@ -8,7 +8,7 @@ const SKIES = [
 ] as const;
 
 /** A made-up landscape, the same every time for the same photo. */
-export const drawPhoto = (id: PhotoId): string => {
+export const drawPhoto = (id: FileId): string => {
   const seed = [...id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
   const [sky, sun, hill] = SKIES[seed % SKIES.length] ?? SKIES[0];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" width="1600" height="1200">

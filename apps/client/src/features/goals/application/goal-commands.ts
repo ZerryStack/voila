@@ -1,18 +1,19 @@
-import { PhotoRules, RuleError } from "@voila/domain";
+import { FileRules, RuleError } from "@voila/domain";
 import {
   CommandId,
   EntryId,
+  type FileId,
   type Goal,
   type GoalCommand,
   type GoalCommandOf,
   GoalCommandSchema,
   GoalId,
   type LocalDate,
-  type PhotoId,
   StepId,
 } from "@voila/types";
+import { PendingFiles } from "#features/files";
 import { shrinkPhoto } from "#features/goals/application/shrink-photo";
-import { goalsCollection, PhotoFiles } from "#features/goals/data";
+import { goalsCollection } from "#features/goals/data";
 import { GoalEdit, type GoalInput } from "#features/goals/domain";
 import { strings } from "#features/goals/language";
 import { Clock } from "#shared/lib";
@@ -75,9 +76,9 @@ export const GoalCommands = {
   addPhoto: (id: GoalId, file: Blob) =>
     attempt(async () => {
       const { image, size } = await shrinkPhoto(file);
-      const photo = { ...size, id: PhotoRules.newId(Clock.now()) };
-      await PhotoFiles.keep(photo.id, image);
+      const photo = { ...size, id: FileRules.newId(Clock.now()) };
+      await PendingFiles.keep(photo.id, image);
       return submit("photo.add", id, { photo });
     }, strings.t("photos.unreadable")),
-  removePhoto: (id: GoalId, photoId: PhotoId) => attempt(() => submit("photo.remove", id, { photoId })),
+  removePhoto: (id: GoalId, photoId: FileId) => attempt(() => submit("photo.remove", id, { photoId })),
 } as const;

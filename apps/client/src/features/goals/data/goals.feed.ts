@@ -1,6 +1,6 @@
 import type { ChangeMessageOrDeleteKeyMessage, SyncConfig } from "@tanstack/react-db";
 import { type Goal, type GoalChanges, GoalChangesSchema, type GoalId } from "@voila/types";
-import { PhotoFiles } from "#features/goals/data/photo-files";
+import { PendingFiles } from "#features/files";
 import { Connection, type Request } from "#shared/api";
 import { CommandQueue } from "#shared/sync";
 import { VaultText } from "#shared/vault";
@@ -62,7 +62,7 @@ export const createGoalsFeed = (request: Request) => {
     version = changes.version;
     show(changes);
     ready();
-    for (const { photos } of changes.goals) for (const { id } of photos) await PhotoFiles.sent(id);
+    for (const { photos } of changes.goals) for (const { id } of photos) await PendingFiles.sent(id);
     copied = true;
     if (moved) await VaultText.set(NAME, JSON.stringify({ version, goals: [...here.values()], deleted: [] }));
   };
@@ -82,7 +82,7 @@ export const createGoalsFeed = (request: Request) => {
   };
 
   const start = async (): Promise<void> => {
-    await PhotoFiles.load();
+    await PendingFiles.load();
     const saved = await VaultText.get(NAME);
     const copy = saved === null ? null : GoalChangesSchema.safeParse(JSON.parse(saved));
     if (copy?.success) {

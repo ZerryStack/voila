@@ -153,7 +153,7 @@ export const WaitingToSend = meta.story({
 
 export const PhotoUnavailable = meta.story({
   args: { goal: FINISHED },
-  beforeEach: ({ msw }) => msw.use(MockApi.offline(`/photos/${FINISHED.photos[0]?.id}`)),
+  beforeEach: ({ msw }) => msw.use(MockApi.offline(`/files/${FINISHED.photos[0]?.id}`)),
   play: async ({ canvas }) => {
     await canvas.findByText("Shown when you're online");
   },

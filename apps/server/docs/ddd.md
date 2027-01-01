@@ -64,14 +64,17 @@ Migrations sit at the repository root because Netlify applies only what it finds
 
 ## Features
 
-| Feature     | Owns                                                                                                  | Layers                     |
-| ----------- | ----------------------------------------------------------------------------------------------------- | -------------------------- |
-| `access`    | The owner, passkeys, challenges, sessions, the setup code and how long a session lasts                | domain, http, db, adapters |
-| `goals`     | Goals with their steps, count, progress notes and photos; someday; finishing and reopening; importing | domain, http, db, adapters |
-| `backups`   | One backup a day, and how long it is kept                                                             | domain, http, adapters     |
-| `reminders` | Which goals are due a mention, the devices that asked, and sending to them                            | domain, http, db, adapters |
+| Feature     | Owns                                                                                                                  | Layers                     |
+| ----------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `access`    | The owner, passkeys, challenges, sessions, the setup code and how long a session lasts                                | domain, http, db, adapters |
+| `goals`     | Goals with their steps, count, progress notes and which photos they have; someday; finishing and reopening; importing | domain, http, db           |
+| `files`     | Uploading and opening files, which kinds are allowed, and clearing away unused ones                                   | domain, http, adapters     |
+| `backups`   | One backup a day, and how long it is kept                                                                             | domain, http, adapters     |
+| `reminders` | Which goals are due a mention, the devices that asked, and sending to them                                            | domain, http, db, adapters |
 
-Photos and backups are files in Netlify Blobs, behind the `PhotoStore` and `BackupStore` ports. The database only knows which photos belong to which goal. Removing a photo removes that link, and the `backup` workflow deletes the file once no goal and no kept backup has it, so restoring a backup brings photos back too.
+Uploaded files and backups are in Netlify Blobs, behind the `FileStore` and `BackupStore` ports. `files` knows nothing about goals: whoever uses a file keeps its ID, as `goals` does for its photos. Removing a photo removes that link, and the `backup` workflow deletes the file once no goal and no kept backup has it, so restoring a backup brings photos back too.
+
+A file is identified by its first bytes, never by what the upload says it is. To allow another kind, add its signature to `FileRules` in `@voila/domain`. To use files in another feature, store the ID and add it to what the `backup` workflow counts as used, or it will be cleared away.
 
 `goals` never asks who is calling. By the time one of its routes runs, `privateApp` has already checked the session.
 
@@ -103,7 +106,7 @@ Entities are pure: they don't inject repositories or read the clock. A service l
 
 The rules about goals are in `GoalRules`, in `@voila/domain`, because the client runs them as well. `GoalRules.apply(goal, command, now)` is the whole of it: what a goal looks like after a command, or a `RuleError` that says why not.
 
-`@voila/domain` is for a rule that both sides need, and only then: how long a visit lasts, which goals a backup would bring back, what makes a goal finished, in progress or someday, photo IDs, and when reminders go out. A rule that one side needs stays in that side's `domain/`.
+`@voila/domain` is for a rule that both sides need, and only then: how long a visit lasts, which goals a backup would bring back, what makes a goal finished, in progress or someday, file IDs and kinds, and when reminders go out. A rule that one side needs stays in that side's `domain/`.
 
 Rules worth knowing, because they are easy to break by accident:
 
@@ -170,7 +173,7 @@ To sync another table, spread `synced()` into its columns in `schema.ts`. That a
 
 ## Requests
 
-Addresses name things, and the method says what happens to them: `GET /api/goals`, `PUT /api/photos/:id`. Goal text travels only in bodies, never in an address, where logs would keep it.
+Addresses name things, and the method says what happens to them: `GET /api/goals`, `PUT /api/files/:id`. Goal text travels only in bodies, never in an address, where logs would keep it.
 
 Every function starts from one of two Hono apps in `shared/http`:
 
@@ -219,7 +222,7 @@ A workflow is a plain function in `<name>.workflow.ts`. It calls feature service
 | Workflow | Trigger | Does                                                                                |
 | -------- | ------- | ----------------------------------------------------------------------------------- |
 | `sweep`  | Daily   | Deletes expired challenges and ended sessions, and erases goals deleted 30 days ago |
-| `backup` | Daily   | Saves every goal, lets go of old backups, deletes unused photos                     |
+| `backup` | Daily   | Saves every goal, lets go of old backups, deletes unused files                      |
 | `remind` | Daily   | Sends each device a notification about goals close to their target                  |
 
 Three rules:

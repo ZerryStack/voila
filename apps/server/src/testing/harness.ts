@@ -7,7 +7,8 @@ import {
 } from "#features/access/domain";
 import { CookieSessionGate } from "#features/access/http";
 import { backupStoreToken, FakeBackupStore } from "#features/backups/domain";
-import { FakeGoalRepository, FakePhotoStore, goalRepoToken, photoStoreToken } from "#features/goals/domain";
+import { FakeFileStore, fileStoreToken } from "#features/files/domain";
+import { FakeGoalRepository, goalRepoToken } from "#features/goals/domain";
 import { FakePushSender, FakeReminderRepository, pushSenderToken, reminderRepoToken } from "#features/reminders/domain";
 import { commandLogToken, FakeCommandLog } from "#shared/commands";
 import { configToken } from "#shared/config";
@@ -32,14 +33,14 @@ export const setupFakes = (at = new Date("2027-01-01T12:00:00Z")) => {
   provide(accessRepoToken, () => access);
   provide(passkeyVerifierToken, () => new FakePasskeyVerifier());
   const goals = new FakeGoalRepository();
-  const photos = new FakePhotoStore();
+  const files = new FakeFileStore();
   const backups = new FakeBackupStore();
   const reminders = new FakeReminderRepository();
   const push = new FakePushSender();
   provide(goalRepoToken, () => goals);
-  provide(photoStoreToken, () => photos);
+  provide(fileStoreToken, () => files);
   provide(backupStoreToken, () => backups);
   provide(reminderRepoToken, () => reminders);
   provide(pushSenderToken, () => push);
-  return { clock, access, goals, photos, backups, reminders, push };
+  return { clock, access, goals, files, backups, reminders, push };
 };

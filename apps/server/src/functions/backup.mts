@@ -5,8 +5,8 @@ import { backUp } from "#workflows/backup.workflow";
 register();
 
 export default async (): Promise<void> => {
-  const { goals, backupsRemoved, photosRemoved } = await backUp();
-  console.log(`Backed up ${goals} goals. Removed ${backupsRemoved} old backups and ${photosRemoved} unused photos.`);
+  const { goals, backupsRemoved, filesRemoved } = await backUp();
+  console.log(`Backed up ${goals} goals. Removed ${backupsRemoved} old backups and ${filesRemoved} unused files.`);
 };
 
 /** Every day, just after the sweep, while the database is still awake. */

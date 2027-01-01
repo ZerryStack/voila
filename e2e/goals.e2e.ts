@@ -89,7 +89,7 @@ test("a download brings back a deleted goal, photo and all", async ({ page, stra
   // Shown from this device until the server has it, and from there after a reload.
   const source = () => photo.evaluate((image: HTMLImageElement) => image.src);
   expect(await source()).toMatch(/^blob:/);
-  await expect.poll(async () => page.reload().then(source)).toContain("/api/photos/");
+  await expect.poll(async () => page.reload().then(source)).toContain("/api/files/");
   await expect.poll(loaded).toBe(1600);
   const address = await photo.evaluate((image: HTMLImageElement) => image.src);
   expect((await strangersPage.request.get(address)).status()).toBe(401);

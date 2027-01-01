@@ -2,7 +2,8 @@ import type { Config } from "@netlify/functions";
 import { register } from "#di/register";
 import { passkeyRoutes, settingsRoutes } from "#features/access/http";
 import { backupsRoutes } from "#features/backups/http";
-import { goalCommands, goalsRoutes, photosRoutes } from "#features/goals/http";
+import { filesRoutes } from "#features/files/http";
+import { goalCommands, goalsRoutes } from "#features/goals/http";
 import { remindersRoutes } from "#features/reminders/http";
 import { commandRoutes } from "#shared/commands";
 import { privateApp } from "#shared/http";
@@ -12,7 +13,7 @@ const app = privateApp()
   // Each feature with something to change adds its command handlers here.
   .route("/commands", commandRoutes(goalCommands))
   .route("/goals", goalsRoutes)
-  .route("/photos", photosRoutes)
+  .route("/files", filesRoutes)
   .route("/backups", backupsRoutes)
   .route("/reminders", remindersRoutes)
   .route("/passkeys", passkeyRoutes)

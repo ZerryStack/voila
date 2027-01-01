@@ -28,13 +28,13 @@ export type EntryId = Brand<string, "EntryId">;
 export const EntryId = (value: string): EntryId => value as EntryId;
 export const EntryIdSchema = z.uuid().transform(EntryId);
 
-/** A photo's name in storage: when it was added, then something nobody could guess. */
-export type PhotoId = Brand<string, "PhotoId">;
-export const PhotoId = (value: string): PhotoId => value as PhotoId;
-export const PhotoIdSchema = z
+/** An uploaded file's name in storage: when it was added, then something nobody could guess. */
+export type FileId = Brand<string, "FileId">;
+export const FileId = (value: string): FileId => value as FileId;
+export const FileIdSchema = z
   .string()
   .regex(/^\d{13}-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
-  .transform(PhotoId);
+  .transform(FileId);
 
 export type CommandId = Brand<string, "CommandId">;
 export const CommandId = (value: string): CommandId => value as CommandId;

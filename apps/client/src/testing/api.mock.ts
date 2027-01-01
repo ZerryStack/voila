@@ -5,12 +5,12 @@ import {
   type Backup,
   type CommandResult,
   type CommandResults,
+  FileId,
   type Goal,
   type GoalChanges,
   type GoalCommand,
   GoalCommandSchema,
   type GoalId,
-  PhotoId,
   type SubmitCommands,
 } from "@voila/types";
 import { addHours } from "date-fns";
@@ -83,9 +83,9 @@ export const apiHandlers = (start: readonly Goal[] = GOALS) => {
       return HttpResponse.json({ added: missing.length, skipped: saved.length - missing.length });
     }),
 
-    http.put("/api/photos/:id", () => new HttpResponse(null, { status: 204 })),
-    http.get<{ id: string }>("/api/photos/:id", ({ params }) =>
-      HttpResponse.text(drawPhoto(PhotoId(params.id)), { headers: { "Content-Type": "image/svg+xml" } }),
+    http.put("/api/files/:id", () => new HttpResponse(null, { status: 204 })),
+    http.get<{ id: string }>("/api/files/:id", ({ params }) =>
+      HttpResponse.text(drawPhoto(FileId(params.id)), { headers: { "Content-Type": "image/svg+xml" } }),
     ),
     http.get("/api/backups", () => HttpResponse.json(BACKUP_DAYS)),
     http.get("/api/backups/:day", () =>
