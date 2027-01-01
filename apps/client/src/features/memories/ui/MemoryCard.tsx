@@ -1,6 +1,6 @@
 import type { Goal } from "@voila/types";
 import { Link } from "wouter";
-import { AreaInfo, PhotoInfo } from "#features/goals";
+import { AreaInfo, GoalPhoto } from "#features/goals";
 import { MemoriesView } from "#features/memories/domain";
 import { strings } from "#features/memories/language";
 import { useT } from "#shared/hooks";
@@ -26,7 +26,7 @@ export const MemoryCard = ({ goals }: { goals: readonly Goal[] }) => {
           </span>
           {goal.note && <span className="line-clamp-2 break-words text-base leading-snug">{goal.note}</span>}
         </span>
-        {photo && <img src={PhotoInfo.address(photo.id)} alt="" className="w-28 shrink-0 object-cover sm:w-36" />}
+        {photo && <GoalPhoto photo={photo} alt="" className="w-28 shrink-0 object-cover sm:w-36" />}
       </Link>
     </section>
   );

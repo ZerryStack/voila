@@ -4,7 +4,8 @@
     "types": ["bun"],
     "lib": ["ES2024", "DOM"],
     "paths": {
-      "@voila/types": ["../../packages/types/src/index.ts"]
+      "@voila/types": ["../../packages/types/src/index.ts"],
+      "@voila/domain": ["../../packages/domain/src/index.ts"]
     }
   },
   "include": ["src", "drizzle.config.ts", "dev"]

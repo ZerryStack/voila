@@ -2,12 +2,13 @@ import { type Goal, GoalId } from "@voila/types";
 import type { ReactNode } from "react";
 import { Redirect, Route, Switch, useLocation } from "wouter";
 import { strings } from "#app/language";
-import { AccessSettings } from "#features/access";
+import { AccessSettings, useVisit } from "#features/access";
 import { BackupSettings } from "#features/backups";
 import { FinishGoal, GoalDetail, GoalForm, GoalNotFound, InProgressList, SomedayList, useGoals } from "#features/goals";
 import { MemoryCard } from "#features/memories";
 import { ReminderSettings } from "#features/reminders";
 import { GoalStack } from "#features/stack";
+import { OfflineSettings } from "#features/sync";
 import { Timeline } from "#features/timeline";
 import { YearInvitation, YearReview } from "#features/year";
 import { useT } from "#shared/hooks";
@@ -19,6 +20,7 @@ export const Routes = () => {
   const t = useT(strings);
   const [, go] = useLocation();
   const { goals, status } = useGoals();
+  const { data: visit } = useVisit();
   const thisYear = Clock.now().getFullYear();
 
   if (status === "failed") {
@@ -34,7 +36,7 @@ export const Routes = () => {
   if (status === "loading") return <div role="status" aria-label={t("loading")} className="flex-1" />;
 
   const withGoal = (id: string, show: (goal: Goal) => ReactNode) => {
-    const goal = goals.find((candidate) => candidate.id === GoalId(Number(id)));
+    const goal = goals.find((candidate) => candidate.id === GoalId(id));
     return goal ? show(goal) : <GoalNotFound />;
   };
 
@@ -82,7 +84,8 @@ export const Routes = () => {
         }
       </Route>
       <Route path="/settings">
-        <AccessSettings>
+        <AccessSettings online={visit?.session === "live"}>
+          <OfflineSettings />
           <ReminderSettings />
           <BackupSettings />
         </AccessSettings>

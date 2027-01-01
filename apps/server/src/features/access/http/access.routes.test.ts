@@ -3,13 +3,20 @@ import type { Ceremony } from "@voila/types";
 import { addMinutes } from "date-fns";
 import { FakePasskeyVerifier } from "#features/access/domain";
 import { passkeyRoutes, publicAccessRoutes, settingsRoutes } from "#features/access/http";
-import { goalsRoutes } from "#features/goals/http";
+import { backupsRoutes } from "#features/backups/http";
+import { goalCommands, goalsRoutes, photosRoutes } from "#features/goals/http";
+import { remindersRoutes } from "#features/reminders/http";
+import { commandRoutes } from "#shared/commands";
 import { privateApp, publicApp } from "#shared/http";
 import { ORIGIN, SETUP_CODE, setupFakes } from "#testing";
 
 const open = publicApp().route("/access", publicAccessRoutes);
 const closed = privateApp()
+  .route("/commands", commandRoutes(goalCommands))
   .route("/goals", goalsRoutes)
+  .route("/photos", photosRoutes)
+  .route("/backups", backupsRoutes)
+  .route("/reminders", remindersRoutes)
   .route("/passkeys", passkeyRoutes)
   .route("/settings", settingsRoutes);
 
@@ -88,7 +95,7 @@ describe("setup", () => {
     expect(status).toBe(200);
     expect(set).toStartWith("__Host-voila=");
     for (const flag of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/"]) expect(set).toContain(flag);
-    expect((await send("GET", "/goals")).body).toEqual([]);
+    expect((await send("GET", "/goals")).body).toMatchObject({ goals: [] });
   });
 
   test("works once, even with the right code", async () => {

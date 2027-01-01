@@ -8,6 +8,10 @@ export class FakePhotoStore implements PhotoStore {
     this.images.set(id, image);
   }
 
+  async has(id: PhotoId): Promise<boolean> {
+    return this.images.has(id);
+  }
+
   async get(id: PhotoId): Promise<ArrayBuffer | null> {
     return this.images.get(id) ?? null;
   }

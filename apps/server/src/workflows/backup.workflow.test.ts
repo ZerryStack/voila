@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { LocalDate } from "@voila/types";
+import { makeCommand, winCommand } from "@voila/domain/testing";
 import { addDays, subDays } from "date-fns";
 import { PhotoEntity } from "#features/goals/domain";
 import { GoalsService } from "#features/goals/http/goals.service";
@@ -7,16 +7,16 @@ import { setupFakes } from "#testing";
 import { backUp } from "#workflows/backup.workflow";
 
 const image = new Uint8Array([0xff, 0xd8, 0xff]).buffer;
-const size = { width: 4, height: 3 };
-const win = { title: "Ran a 10K", area: "health", finishedOn: LocalDate("2026-03-08"), note: "" } as const;
 
 test("a removed photo lasts as long as a backup has it", async () => {
   const { clock, photos, backups } = setupFakes();
-  const goal = await GoalsService.logWin(win);
-  const [photo] = (await GoalsService.addPhoto(goal.id, size, image)).photos;
-  if (!photo) throw new Error();
+  const win = winCommand();
+  const photo = { id: PhotoEntity.newId(clock.now()), width: 4, height: 3 };
+  await GoalsService.add(win);
+  await GoalsService.storePhoto(photo.id, image);
+  await GoalsService.addPhoto(makeCommand("photo.add", win.goalId, { photo }));
   await backUp();
-  await GoalsService.removePhoto(goal.id, photo.id);
+  await GoalsService.change(makeCommand("photo.remove", win.goalId, { photoId: photo.id }));
 
   const start = clock.now();
   for (let day = 1; day <= 29; day++) {

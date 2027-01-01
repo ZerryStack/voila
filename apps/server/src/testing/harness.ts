@@ -9,6 +9,7 @@ import { CookieSessionGate } from "#features/access/http";
 import { backupStoreToken, FakeBackupStore } from "#features/backups/domain";
 import { FakeGoalRepository, FakePhotoStore, goalRepoToken, photoStoreToken } from "#features/goals/domain";
 import { FakePushSender, FakeReminderRepository, pushSenderToken, reminderRepoToken } from "#features/reminders/domain";
+import { commandLogToken, FakeCommandLog } from "#shared/commands";
 import { configToken } from "#shared/config";
 import { type Database, databaseToken } from "#shared/database";
 import { clockToken, FakeClock } from "#shared/domain";
@@ -24,7 +25,9 @@ export const setupFakes = (at = new Date("2027-01-01T12:00:00Z")) => {
   const access = new FakeAccessRepository();
   provide(clockToken, () => clock);
   provide(configToken, () => ({ setupCode: SETUP_CODE, origin: ORIGIN, domain: "voila.example" }));
-  provide(databaseToken, () => ({ transaction: (work: (tx: unknown) => unknown) => work({}) }) as unknown as Database);
+  const database = { transaction: (work: (tx: unknown) => unknown) => work(database) } as unknown as Database;
+  provide(databaseToken, () => database);
+  provide(commandLogToken, () => new FakeCommandLog());
   provide(sessionGateToken, () => new CookieSessionGate());
   provide(accessRepoToken, () => access);
   provide(passkeyVerifierToken, () => new FakePasskeyVerifier());

@@ -4,9 +4,10 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import addonMsw from "msw-storybook-addon";
 import { Router } from "wouter";
 import { memoryLocation } from "wouter/memory-location";
-import { Memory, queryClient } from "#shared/api";
+import { Connection, Memory, queryClient } from "#shared/api";
 import { Clock } from "#shared/lib";
 import { Toasts } from "#shared/toast";
+import { Vault } from "#shared/vault";
 import { apiHandlers, TODAY } from "#testing";
 
 /** Shown by the toolbar, and used by scripts/screenshots.ts. */
@@ -23,7 +24,10 @@ const preview = definePreview({
   beforeEach: ({ msw }) => {
     Clock.freeze(TODAY);
     msw.use(...apiHandlers());
+    Connection.setReachable(true);
+    Connection.setSession(true);
     Memory.forget();
+    Vault.forgetMemory();
     queryClient.clear();
     Toasts.clear();
   },

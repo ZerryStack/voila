@@ -4,7 +4,7 @@ import { type TimelineFilter, TimelineView } from "#features/timeline/domain/tim
 import { makeEntry, makeGoal } from "#testing/factories";
 
 const goal = (id: number, title: string, note: string, day: string | null, area: Area = "life") =>
-  makeGoal({ id: GoalId(id), area, title, note, finishedOn: day ? LocalDate(day) : null });
+  makeGoal({ id: GoalId(String(id)), area, title, note, finishedOn: day ? LocalDate(day) : null });
 const goals = [
   goal(1, "Ran a 10K", "Rained the whole way.", "2025-03-08", "health"),
   goal(2, "Baked crème brûlée", "", "2026-02-01", "home"),

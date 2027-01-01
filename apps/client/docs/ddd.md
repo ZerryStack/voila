@@ -61,6 +61,7 @@ apps/client/
 | `memories`  | Something finished around today in an earlier year                                             | domain, ui              |
 | `backups`   | The download file and how it is read back, importing, and restoring a daily backup             | all four                |
 | `reminders` | Whether this device gets notifications, and turning them on and off                            | all four                |
+| `sync`      | The banner that says what isn't synced yet, and the offline setting                            | domain, ui              |
 
 `stack`, `timeline`, `year` and `memories` are ways of looking at the same list, so they depend on `goals`. They leave each other alone, with one exception: `year` reads `StackView` from `stack/domain`, so that the image it saves has the same pile as the home screen. `goals` depends on none of them. Keep the graph one-way: if two features need each other, the shared part is a third feature or belongs in `shared/`.
 
@@ -84,11 +85,11 @@ Pass the year or the time in as an argument. Anything that needs "today" reads i
 
 ### `data/`: reading and caching
 
-- **Collections** (`goals.collection.ts`): `createGoalsCollection(queryClient, request)` builds a TanStack DB collection. It takes its gateway as an argument, so a test can hand it another.
-- **Stores** (`goals.store.ts`): the one collection the app uses, wired to the real gateway.
+- **Feeds** (`goals.feed.ts`): what the server has, as far as this device knows. It starts from the copy in the vault, then asks for what is new since that version, and again whenever the connection is back.
+- **Stores** (`goals.store.ts`): the TanStack DB collection the app uses, filled by the feed. It also registers with the command queue, which is how the feature says what its commands look like on screen.
 - **Query hooks** (`goals.queries.ts`): `useGoals()` is a live query over the collection.
 
-Use a **collection** for a list that many screens read and the person edits. Goals are loaded once, and `stack`, `timeline` and `year` derive what they need from them. Use plain TanStack Query for the rest: access status, passkeys and settings. Both share one `QueryClient`.
+Use a **collection** for a list that many screens read and the person edits. Goals are loaded once, and `stack`, `timeline` and `year` derive what they need from them. Use plain TanStack Query for the rest: access status, passkeys and settings.
 
 Everything reaches the server through `request(method, path, body)` from `#shared/api`. It turns any failure into an `ApiFailure` whose message can be shown as it is.
 
@@ -99,18 +100,19 @@ Everything reaches the server through `request(method, path, body)` from `#share
 ```ts
 // features/goals/application/goal-commands.ts
 export const GoalCommands = {
-  finish: (id: GoalId, input: FinishGoal) =>
-    attempt(async () => keep(await request<Goal>("PUT", `/goals/${id}/finish`, input))),
+  count: (id: GoalId, by: 1 | -1) => attempt(() => submit("goal.count", id, { by })),
 } as const;
 ```
 
 A command:
 
-- calls the server and writes the goal that comes back into the collection, so every screen shows it without asking again;
+- submits a typed command, checked first by the schema the server will check it with;
 - reports its own failure through `attempt`, and returns `null` so the caller knows to keep the form open;
 - returns only what the caller needs in order to decide what happens next.
 
-Ticking a step is the one optimistic change: `goalsCollection.update` shows it at once and rolls back if the server refuses. Everything else waits for the server, because telling someone a goal is saved when it isn't is the worst mistake this app can make.
+Nothing waits for the server. `CommandQueue.submit` runs the command through `GoalRules`, shows the result, keeps it in the vault and sends it when it can. So a command that returns a goal means "done on this device". What isn't on the server yet is always visible in the banner, and a change the server refuses is taken back and explained there until it is dismissed.
+
+Commands that need a connection anyway, such as adding a passkey or importing a file, call `request()` directly.
 
 ### `ui/`: components
 
@@ -131,10 +133,24 @@ The name is French and the interface is English. To add a language, write its fi
 - **Any 401 locks the app.** `shared/api` announces it, and `access` puts up the lock and then clears everything in memory. No other feature handles 401.
 - **The lock goes up before memory is cleared.** Clearing what a screen is still reading leaves that screen where it is. A query that must survive, which is only the access status, says so with `meta: { keep: true }`.
 - **The app locks itself on time.** `access` knows when the session ends and locks then. It checks again when the page becomes visible, because iPhones pause timers in the background.
-- **Goals stay in memory.** They are never written to `localStorage`, IndexedDB or a service worker cache.
+- **What is kept here is sealed.** See below. Nothing readable is written to `localStorage`, IndexedDB or a service worker cache.
 - **The gate is a convenience.** The server's session check is what protects the data. The JavaScript is public, so nothing secret goes in it, including anything in a `VITE_` variable.
 
 Only `access/application` imports `@simplewebauthn/browser`.
+
+## Working offline
+
+**The vault** (`#shared/vault`) is what Voilà keeps on a device: the goals, the commands that haven't been sent, and photos on their way. It is encrypted with a key that the passkey makes during Face ID (the WebAuthn PRF extension), and the key can't be read by any script. Locking deletes the key. Opening the app offline is the same Face ID, and a passkey that can't make the key can't open the vault.
+
+- Not every passkey can make a key. Then there is no vault, everything works while there is a connection, and unsent changes last only as long as the page. The banner says so.
+- Between unlocking and locking, the key itself stays in IndexedDB so that a reload doesn't ask again. The browser won't hand it out, and it is deleted at the same time the session ends.
+- If the server can't be told about a lock, it is told before anything else next time.
+
+**The queue** (`#shared/sync`) is `@tanstack/offline-transactions` with the vault as its storage. It sends one batch at a time, in order, and tries again for as long as it takes. Only one tab can keep a queue. Another tab works, but needs a connection.
+
+**The service worker** (`src/service-worker/sw.js`) opens the app without a connection. The page itself always comes from the network when it can, so a new version shows up at once. It never touches `/api`.
+
+iPhones and iPads don't let a website sync in the background, so changes go out while Voilà is open. They also clear a site's storage after a week without a visit, unless it is on the Home Screen.
 
 ## Routes
 
@@ -209,11 +225,11 @@ Domain tests run under `bun test` with no browser. End-to-end tests (`e2e/*.e2e.
 
 Storybook is the quickest way to see whether a design works. Every component with something to show has a `<Component>.stories.tsx` beside it, written with CSF factories (`preview.meta`, `meta.story`). `app/App.stories.tsx` shows each screen inside the whole app, on a phone and on a desktop.
 
-**The server is mocked with MSW**, through `msw-storybook-addon`. Stories run the real `request()`, collection and commands, so they also cover errors, 401s and rollbacks. `testing/api.mock.ts` answers every route, and a story changes an answer in `beforeEach`:
+**The server is mocked with MSW**, through `msw-storybook-addon`. Stories run the real `request()`, collection and commands, so they also cover errors, 401s and rollbacks. `testing/api.mock.ts` answers every route, running commands through the real `GoalRules`, and a story changes an answer in `beforeEach`:
 
 ```ts
 export const Refused = meta.story({
-  beforeEach: ({ msw }) => msw.use(MockApi.refuse("post", "/goals", "That name is already on another goal.")),
+  beforeEach: ({ msw }) => msw.use(MockApi.refuseCommand("goal.count", "That goal isn't counted.")),
 });
 ```
 

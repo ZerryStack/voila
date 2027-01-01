@@ -12,6 +12,10 @@ export class NetlifyBlobsPhotoStore implements PhotoStore {
     await this.store.set(id, image);
   }
 
+  async has(id: PhotoId): Promise<boolean> {
+    return (await this.store.getMetadata(id)) !== null;
+  }
+
   get(id: PhotoId): Promise<ArrayBuffer | null> {
     return this.store.get(id, { type: "arrayBuffer" });
   }

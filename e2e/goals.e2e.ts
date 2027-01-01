@@ -18,7 +18,7 @@ test("a goal can be added, worked on and finished", async ({ page }) => {
   await page.getByLabel("Step 1", { exact: true }).fill("Swim 500 m");
   await page.getByRole("button", { name: "Save goal" }).click();
 
-  const saved = page.waitForResponse((response) => response.url().includes("/steps/") && response.ok());
+  const saved = page.waitForResponse((response) => response.url().includes("/api/commands") && response.ok());
   await page.getByLabel("Swim 500 m").check();
   await saved;
   await page.reload();
@@ -82,6 +82,11 @@ test("a download brings back a deleted goal, photo and all", async ({ page, stra
   await page.getByLabel("Add photos").setInputFiles(await picture(page));
   const photo = page.getByAltText("Photo 1 of “Ran a 10K”");
   const loaded = () => photo.evaluate((image: HTMLImageElement) => image.naturalWidth);
+  await expect.poll(loaded).toBe(1600);
+  // Shown from this device until the server has it, and from there after a reload.
+  const source = () => photo.evaluate((image: HTMLImageElement) => image.src);
+  expect(await source()).toMatch(/^blob:/);
+  await expect.poll(async () => page.reload().then(source)).toContain("/api/photos/");
   await expect.poll(loaded).toBe(1600);
   const address = await photo.evaluate((image: HTMLImageElement) => image.src);
   expect((await strangersPage.request.get(address)).status()).toBe(401);

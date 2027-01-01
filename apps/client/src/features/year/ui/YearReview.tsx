@@ -1,7 +1,7 @@
 import type { Goal } from "@voila/types";
 import { useState } from "react";
 import { Link } from "wouter";
-import { AreaInfo, PhotoInfo } from "#features/goals";
+import { AreaInfo, GoalPhoto } from "#features/goals";
 import { YearView } from "#features/year/domain";
 import { strings } from "#features/year/language";
 import { YearCardDialog } from "#features/year/ui/YearCardDialog";
@@ -55,12 +55,7 @@ export const YearReview = ({ goals, year, thisYear }: Props) => {
               {photos.map(({ goal, photo }) => (
                 <li key={photo.id}>
                   <Link href={`/goals/${goal.id}`} className="block overflow-hidden rounded-2xl bg-pine-soft">
-                    <img
-                      src={PhotoInfo.address(photo.id)}
-                      alt={goal.title}
-                      loading="lazy"
-                      className="aspect-square w-full object-cover"
-                    />
+                    <GoalPhoto photo={photo} alt={goal.title} className="aspect-square w-full object-cover" />
                   </Link>
                 </li>
               ))}

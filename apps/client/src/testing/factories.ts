@@ -39,14 +39,14 @@ const TITLES: Record<Area, () => string> = {
 let lastId = 1000;
 
 export const makeStep = (over: Partial<Step> = {}): Step => ({
-  id: StepId(++lastId),
+  id: StepId(faker.string.uuid()),
   text: faker.word.words({ count: { min: 2, max: 4 } }),
   done: false,
   ...over,
 });
 
 export const makeEntry = (over: Partial<Entry> = {}): Entry => ({
-  id: EntryId(++lastId),
+  id: EntryId(faker.string.uuid()),
   writtenOn: day(faker.date.recent({ days: 60 })),
   text: faker.lorem.sentence({ min: 4, max: 16 }),
   ...over,
@@ -65,7 +65,7 @@ export const makePhoto = (over: Partial<Photo> = {}): Photo => ({
 export const makeGoal = (over: Partial<Goal> = {}): Goal => {
   const area = over.area ?? faker.helpers.arrayElement(AreaSchema.options);
   return {
-    id: GoalId(++lastId),
+    id: GoalId(faker.string.uuid()),
     title: TITLES[area](),
     area,
     why: "",

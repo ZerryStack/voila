@@ -2,7 +2,7 @@ import { expect, fn, waitFor } from "storybook/test";
 import { GoalForm } from "#features/goals/ui/GoalForm";
 import { ToastList } from "#shared/ui";
 import preview from "#storybook/preview";
-import { COUNTED, IN_PROGRESS, MockApi } from "#testing";
+import { COUNTED, IN_PROGRESS } from "#testing";
 
 const meta = preview.meta({
   component: GoalForm,
@@ -41,13 +41,12 @@ export const AlreadyDidIt = meta.story({
 
 export const Editing = meta.story({ args: { goal: IN_PROGRESS, back: "/" } });
 
+/** Caught here, by the schema the server uses, before anything is sent. */
 export const Refused = meta.story({
-  beforeEach: ({ msw }) => msw.use(MockApi.refuse("post", "/goals", "That name is already on another goal.")),
   play: async ({ canvas, userEvent, args }) => {
-    await userEvent.type(canvas.getByLabelText("What is the goal?"), "Swim 1 km");
+    await userEvent.type(canvas.getByLabelText("What is the goal?"), "   ");
     await userEvent.click(canvas.getByRole("button", { name: "Save goal" }));
-    await canvas.findByText("That name is already on another goal.");
-    await expect(canvas.getByLabelText("What is the goal?")).toHaveValue("Swim 1 km");
+    await canvas.findByText("Give the goal a name.");
     await expect(args.onSaved).not.toHaveBeenCalled();
   },
 });

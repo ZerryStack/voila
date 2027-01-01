@@ -1,6 +1,17 @@
-export { connect, currentDb, type Database, databaseToken, write } from "#shared/database/database";
+export {
+  attemptWrite,
+  connect,
+  currentDb,
+  currentVersion,
+  type Database,
+  databaseToken,
+  nextVersion,
+  write,
+} from "#shared/database/database";
 export {
   challenges,
+  commands,
+  deletedGoals,
   goalEntries,
   goalPhotos,
   goalSteps,

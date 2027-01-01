@@ -5,11 +5,13 @@
  *   bun run test:bundle
  */
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NetlifyDB } from "@netlify/database-dev";
 import { zipFunctions } from "@netlify/zip-it-and-ship-it";
+import { createCommand, makeCommand } from "@voila/domain/testing";
 import { startBlobs } from "@voila/server/testing/blobs";
 import pg from "pg";
 
@@ -87,14 +89,14 @@ try {
     SITE_ORIGIN: "https://voila.example",
     NETLIFY_DB_URL: `postgres://postgres:postgres@localhost:${local.port}${local.pathname}`,
   };
-  const call = async (name: string, path: string, json?: unknown) => {
+  const call = async (name: string, path: string, json?: unknown, cookie = "") => {
     const file = join(out, name, "apps/server/src/functions", `${name}.mjs`);
     const [driver] = await Array.fromAsync(
       new Bun.Glob("node_modules/**/@neondatabase/serverless/index.mjs").scan({ cwd: join(out, name), dot: true }),
     );
     assert.ok(driver, `${name} has no database driver in its bundle`);
     const init = json === undefined ? {} : { method: "POST", body: JSON.stringify(json) };
-    const headers = { Origin: "https://voila.example", "Content-Type": "application/json" };
+    const headers = { Origin: "https://voila.example", "Content-Type": "application/json", Cookie: cookie };
     const script = `
       const { neonConfig } = await import(${JSON.stringify(join(out, name, driver))});
       neonConfig.fetchEndpoint = () => "http://localhost:${gateway.port}/sql";
@@ -117,6 +119,37 @@ try {
   assert.equal(status, 200);
   assert.ok(options.challenge);
   assert.equal((await call("api", "/api/goals"))[0], 401);
+
+  // Signed in, to run commands through the production driver: each is a transaction with a savepoint inside.
+  const token = "a-session-for-the-bundle-test";
+  const hash = createHash("sha256").update(token).digest("hex");
+  const client = new pg.Client({ host: "localhost", port: databasePort, user: "postgres", database: "postgres" });
+  await client.connect();
+  await client.query(`INSERT INTO passkeys (credential_id, public_key, counter, transports, label, created_at)
+    VALUES ('c', 'k', 0, '[]', 'iPhone', now())`);
+  await client.query(
+    `INSERT INTO sessions (token_hash, passkey_id, unlocked_at, ends_at)
+     SELECT $1, id, now(), now() + interval '1 hour' FROM passkeys`,
+    [hash],
+  );
+  await client.end();
+  const cookie = `__Host-voila=${token}`;
+  const create = createCommand({ countTo: 12 });
+  const batch = {
+    commands: [create, makeCommand("goal.count", create.goalId, { by: 2 }), createCommand({ title: " " })],
+  };
+  const answer = await call("api", "/api/commands", batch, cookie);
+  assert.deepEqual(
+    answer[1].results.map(({ status: how }: { status: string }) => how),
+    ["applied", "applied", "rejected"],
+  );
+  assert.deepEqual(
+    await call("api", "/api/commands", batch, cookie),
+    answer,
+    "a batch sent twice gets the same answer",
+  );
+  const [, changes] = await call("api", "/api/goals?after=0", undefined, cookie);
+  assert.deepEqual([changes.version, changes.goals.length, changes.goals[0].counter.done], [3, 1, 2]);
   for (const scheduled of ["sweep", "backup", "remind"]) assert.equal((await call(scheduled, "/"))[0], null);
   const saved = await Array.fromAsync(new Bun.Glob("**/20??-??-??").scan({ cwd: files }));
   assert.ok(saved.length > 0, "the backup was not written to Blobs");

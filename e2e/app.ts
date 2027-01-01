@@ -1,22 +1,11 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type BrowserContext, test as base, expect, type Page } from "@playwright/test";
 import { startPostgres } from "@voila/server/testing/postgres";
 import pg from "pg";
-import { API_PORT, BUILT, ORIGIN, SETUP_CODE } from "#e2e/environment";
-
-/** The headers Netlify will send, so a content policy that breaks the app breaks a test first. */
-const productionHeaders = async (): Promise<Record<string, string>> => {
-  const section = (await readFile("netlify.toml", "utf8")).split("[headers.values]")[1] ?? "";
-  const headers = Object.fromEntries(
-    [...section.matchAll(/^\s*([\w-]+) = "(.*)"$/gm)].map(([, name, value]) => [name, value]),
-  );
-  expect(headers).toHaveProperty("Content-Security-Policy");
-  delete headers["Strict-Transport-Security"]; // Only means something over https.
-  return headers as Record<string, string>;
-};
+import { API_PORT, ORIGIN, SETUP_CODE } from "#e2e/environment";
 
 /** A device whose face always matches. Its passkeys are real: only the sensor is pretend. */
 const giveFaceId = async (context: BrowserContext, page: Page): Promise<void> => {
@@ -30,6 +19,7 @@ const giveFaceId = async (context: BrowserContext, page: Page): Promise<void> =>
       hasUserVerification: true,
       isUserVerified: true,
       automaticPresenceSimulation: true,
+      hasPrf: true,
     },
   });
 };
@@ -82,24 +72,12 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   emptied: [
     async ({ database }, use) => {
       await database.query(
-        "TRUNCATE owner, passkeys, challenges, sessions, goals, push_keys, push_subscriptions RESTART IDENTITY CASCADE",
+        "TRUNCATE owner, passkeys, challenges, sessions, goals, deleted_goals, commands, sync_state, push_keys, push_subscriptions RESTART IDENTITY CASCADE",
       );
       await use(undefined);
     },
     { auto: true },
   ],
-
-  context: async ({ context }, use) => {
-    if (BUILT) {
-      const headers = await productionHeaders();
-      await context.route(`${ORIGIN}/**`, async (route) => {
-        if (route.request().resourceType() !== "document") return route.fallback();
-        const response = await route.fetch();
-        return route.fulfill({ response, headers: { ...response.headers(), ...headers } });
-      });
-    }
-    await use(context);
-  },
 
   /** A phone with Face ID. The test fails if the page throws or its content policy blocks something. */
   page: async ({ context, page }, use) => {

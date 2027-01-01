@@ -4,7 +4,13 @@ import { StackView } from "#features/stack/domain/stack.view-model";
 import { makeGoal } from "#testing/factories";
 
 const year = (count: number) =>
-  Array.from({ length: count }, (_, index) => makeGoal({ id: GoalId(index + 1), finishedOn: LocalDate("2026-05-01") }));
+  Array.from({ length: count }, (_, index) =>
+    makeGoal({
+      id: GoalId(String(index + 1)),
+      finishedOn: LocalDate("2026-05-01"),
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
+    }),
+  );
 
 test("an empty year has no stones", () => {
   expect(StackView.build(year(3), 2025)).toEqual({ stones: [], hidden: 0, total: 0 });

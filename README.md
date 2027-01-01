@@ -2,11 +2,12 @@
 
 A private place to keep the goals you've finished. Each one adds a stone to your year, with a note and photos to remember it by. Only you can open it, with Face ID.
 
-| Path             | What it is                                                                                            |
-| ---------------- | ----------------------------------------------------------------------------------------------------- |
-| `apps/client`    | React, Tailwind, TanStack DB. [How it's organized](apps/client/docs/ddd.md)                           |
-| `apps/server`    | Hono on Netlify Functions, Drizzle on Netlify Database. [How it's organized](apps/server/docs/ddd.md) |
-| `packages/types` | Zod shapes, enums and IDs that both share                                                             |
+| Path              | What it is                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------- |
+| `apps/client`     | React, Tailwind, TanStack DB. [How it's organized](apps/client/docs/ddd.md)                           |
+| `apps/server`     | Hono on Netlify Functions, Drizzle on Netlify Database. [How it's organized](apps/server/docs/ddd.md) |
+| `packages/types`  | Zod shapes, commands, enums and IDs that both share                                                   |
+| `packages/domain` | The rules about goals, which the device and the server both run                                       |
 
 ## Run it
 
@@ -67,6 +68,14 @@ DELETE FROM owner;
 - **Download everything** gives you a zip with your goals and the photos themselves. Backups live in the same Netlify project as the app, so this is the copy that survives losing the project.
 - Restoring and importing only add goals that are missing. They never change one that is there.
 - Photos are made smaller on your device before they are sent, which also removes where they were taken.
+
+## Without a connection
+
+Voilà opens with Face ID and works offline. What you change is kept on the device, encrypted, and syncs when you're back online and Voilà is open. Add it to your Home Screen on an iPhone or iPad: Safari clears a site's storage after a week without a visit, and apps on the Home Screen are spared.
+
+This needs a passkey that can make an encryption key, such as one in iCloud Keychain on iOS 18 or later. **Settings** says whether yours can. Photos you haven't just added, passkeys, reminders and backups need a connection.
+
+`bun run dev` has no service worker. To try this locally, run `bun run build` and then `bun run --cwd apps/client preview` beside `bun run dev:api`.
 
 ## Reminders
 

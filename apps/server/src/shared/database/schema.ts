@@ -1,6 +1,30 @@
-import type { Area, EntryId, GoalId, LocalDate, LockAfter, PasskeyId, PhotoId, StepId } from "@voila/types";
+import type {
+  Area,
+  CommandId,
+  EntryId,
+  ErrorCode,
+  GoalId,
+  LocalDate,
+  LockAfter,
+  PasskeyId,
+  PhotoId,
+  StepId,
+} from "@voila/types";
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, jsonb, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 const instant = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 
@@ -43,7 +67,7 @@ export const sessions = pgTable("sessions", {
 });
 
 export const goals = pgTable("goals", {
-  id: serial("id").$type<GoalId>().primaryKey(),
+  id: uuid("id").$type<GoalId>().primaryKey(),
   title: text("title").notNull(),
   area: text("area").$type<Area>().notNull(),
   why: text("why").notNull(),
@@ -55,10 +79,18 @@ export const goals = pgTable("goals", {
   countTarget: integer("count_target"),
   countDone: integer("count_done").notNull().default(0),
   createdAt: instant("created_at").notNull(),
+  /** The version this goal last changed in. A device asks for everything after the last one it saw. */
+  version: bigint("version", { mode: "number" }).notNull().default(0),
+});
+
+/** That a goal was deleted, and nothing about it, so other devices can let go of it too. */
+export const deletedGoals = pgTable("deleted_goals", {
+  id: uuid("id").$type<GoalId>().primaryKey(),
+  version: bigint("version", { mode: "number" }).notNull(),
 });
 
 const ofGoal = () =>
-  integer("goal_id")
+  uuid("goal_id")
     .$type<GoalId>()
     .notNull()
     .references(() => goals.id, { onDelete: "cascade" });
@@ -66,7 +98,7 @@ const ofGoal = () =>
 export const goalSteps = pgTable(
   "goal_steps",
   {
-    id: serial("id").$type<StepId>().primaryKey(),
+    id: uuid("id").$type<StepId>().primaryKey(),
     goalId: ofGoal(),
     position: integer("position").notNull(),
     text: text("text").notNull(),
@@ -78,9 +110,11 @@ export const goalSteps = pgTable(
 export const goalEntries = pgTable(
   "goal_entries",
   {
-    id: serial("id").$type<EntryId>().primaryKey(),
+    id: uuid("id").$type<EntryId>().primaryKey(),
     goalId: ofGoal(),
     writtenOn: date("written_on", { mode: "string" }).$type<LocalDate>().notNull(),
+    /** Where it was among the goal's entries when it was written, to order two from one day. */
+    position: integer("position").notNull(),
     text: text("text").notNull(),
   },
   (table) => [index("goal_entries_goal_id").on(table.goalId)],
@@ -116,4 +150,24 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
   auth: text("auth").notNull(),
   timeZone: text("time_zone").notNull(),
   createdAt: instant("created_at").notNull(),
+});
+
+/** The number of the last change to anything that syncs. One row. */
+export const syncState = pgTable(
+  "sync_state",
+  {
+    id: integer("id").primaryKey().default(1),
+    version: bigint("version", { mode: "number" }).notNull(),
+  },
+  (table) => [check("sync_state_is_single", sql`${table.id} = 1`)],
+);
+
+/** Every command that has been run and how it ended, so that one sent twice is run once. Not what was in it. */
+export const commands = pgTable("commands", {
+  id: uuid("id").$type<CommandId>().primaryKey(),
+  type: text("type").notNull(),
+  /** Null when it was applied. */
+  rejectedCode: text("rejected_code").$type<ErrorCode>(),
+  rejectedMessage: text("rejected_message"),
+  receivedAt: instant("received_at").notNull(),
 });

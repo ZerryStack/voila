@@ -1,33 +1,34 @@
-import { type Backup, BackupSchema, type Goal, type ImportResult, type LocalDate } from "@voila/types";
+import { type Backup, BackupSchema, type GoalChanges, type ImportResult, type LocalDate } from "@voila/types";
 import { BackupFile, NotABackup, type Photos } from "#features/backups/domain";
 import { strings } from "#features/backups/language";
-import { goalsCollection } from "#features/goals";
+import { goalsCollection, goalsFeed, PhotoFiles } from "#features/goals";
 import { ApiFailure, request, requestFile } from "#shared/api";
 import { Day, saveFile } from "#shared/lib";
 import { attempt, Toasts } from "#shared/toast";
 
 /** Adds what is missing, then shows it. */
 const bringBack = async (backup: Backup, photos: Photos): Promise<ImportResult> => {
-  const here = await request<Goal[]>("GET", "/goals");
+  const { goals: here } = await request<GoalChanges>("GET", "/goals");
   for (const id of BackupFile.photosToSend(backup, here)) {
     const image = photos.get(id);
     if (image) await request("PUT", `/photos/${id}`, new Blob([image], { type: "image/jpeg" }));
   }
   const result = await request<ImportResult>("POST", "/goals/import", backup);
-  await goalsCollection.utils.refetch();
+  await goalsFeed.pull();
   Toasts.show(result.added === 0 ? strings.t("nothingNew") : strings.t("added", { count: result.added }));
   return result;
 };
 
 export const BackupCommands = {
-  /** Every goal and every photo, in one file on this device. */
+  /** Every goal and every photo, in one file on this device, including what hasn't been sent yet. */
   download: () =>
     attempt(async () => {
-      const goals = await request<Goal[]>("GET", "/goals");
+      await goalsCollection.preload();
+      const goals = goalsCollection.toArray;
       const photos: Photos = new Map();
       for (const { id } of goals.flatMap((goal) => goal.photos)) {
         try {
-          photos.set(id, await requestFile(`/photos/${id}`));
+          photos.set(id, (await PhotoFiles.read(id)) ?? (await requestFile(`/photos/${id}`)));
         } catch (error) {
           // A photo that is gone shouldn't stop the rest from being saved.
           if (!(error instanceof ApiFailure && error.code === "not_found")) throw error;

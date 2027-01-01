@@ -1,4 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
+import { createCommand } from "@voila/domain/testing";
 import { LocalDate } from "@voila/types";
 import { GoalsService } from "#features/goals/http/goals.service";
 import { RemindersService } from "#features/reminders/http/reminders.service";
@@ -13,15 +14,7 @@ let fakes: ReturnType<typeof setupFakes>;
 beforeEach(async () => {
   fakes = setupFakes();
   const targetOn = LocalDate("2027-01-02");
-  await GoalsService.create({
-    title: "Swim",
-    area: "health",
-    why: "",
-    targetOn,
-    someday: false,
-    countTo: null,
-    steps: [],
-  });
+  await GoalsService.add(createCommand({ title: "Swim", targetOn }));
 });
 
 test("with nobody listening, nothing is sent", async () => {

@@ -81,6 +81,7 @@ export const en = {
     remove: "Remove photo",
     removeTitle: "Remove this photo?",
     removeText: "It will be gone from this goal. Backups keep a copy for 30 days.",
+    unavailable: "Shown when you're online",
     unreadable: "That photo couldn't be read. Try another one.",
   },
   finish: {
@@ -96,6 +97,7 @@ export const en = {
     timeline: "See your timeline",
     home: "Back to home",
   },
+  invalid: "Check what you entered.",
   failed: "Couldn't load your goals.",
   retry: "Try again",
 } as const;

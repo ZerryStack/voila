@@ -4,7 +4,7 @@ import { ReminderEntity } from "#features/reminders/domain/reminder.entity";
 
 const today = LocalDate("2027-03-10");
 const goal = (title: string, targetOn: string, over: Partial<Goal> = {}): Goal => ({
-  id: GoalId(1),
+  id: GoalId("1"),
   title,
   area: "health",
   why: "",
