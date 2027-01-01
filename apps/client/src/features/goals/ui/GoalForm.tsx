@@ -36,15 +36,14 @@ export const GoalForm = ({ goal, back, onSaved }: Props) => {
     if (already) return GoalCommands.logWin({ title, area, finishedOn: LocalDate(finished), note });
     const written = steps.filter((step) => step.text.trim() !== "");
     const common = {
-      title,
+      title: title.trim(),
       area,
-      why,
+      why: why.trim(),
       targetOn: target ? LocalDate(target) : null,
       countTo: count ? Number(count) : null,
     };
-    return goal
-      ? GoalCommands.update(goal.id, { ...common, steps: written.map(({ id, text }) => ({ id, text })) })
-      : GoalCommands.create({ ...common, someday: kind === "someday", steps: written.map(({ text }) => text) });
+    const input = { ...common, steps: written.map(({ id, text }) => ({ id, text: text.trim() })) };
+    return goal ? GoalCommands.update(goal, input) : GoalCommands.create({ ...input, someday: kind === "someday" });
   };
 
   const submit = async (event: FormEvent) => {

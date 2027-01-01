@@ -6,6 +6,8 @@ export const en = {
   cancelled: "Nothing was unlocked. Try again when you're ready.",
   failed: "Your device couldn't do that. Try again.",
   offline: "Voilà can't reach its server.",
+  openOffline: "You're offline. Face ID opens the goals kept on this device.",
+  wrongKey: "That passkey can't open what's kept on this device. Try the one you unlock with.",
   retry: "Try again",
   setup: {
     title: "Make it yours",
@@ -28,6 +30,7 @@ export const en = {
     addText: "One more on another device or a security key, in case you lose this one.",
     lockAfter: "Lock again after",
     after: { "15_minutes": "15 min", "1_hour": "1 hour", "1_day": "1 day" },
+    needsServer: "Passkeys, reminders and backups need a connection. They're here once you're online and unlocked.",
     lock: "Lock now",
   },
   device: { iPhone: "iPhone", iPad: "iPad", Mac: "Mac", other: "This device", extra: "Backup passkey" },

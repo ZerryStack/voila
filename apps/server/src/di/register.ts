@@ -11,6 +11,7 @@ import { goalRepoToken, photoStoreToken } from "#features/goals/domain";
 import { WebPushSender } from "#features/reminders/adapters";
 import { DrizzleReminderRepository } from "#features/reminders/db";
 import { pushSenderToken, reminderRepoToken } from "#features/reminders/domain";
+import { commandLogToken, DrizzleCommandLog } from "#shared/commands";
 import { configToken, readConfig } from "#shared/config";
 import { connect, databaseToken } from "#shared/database";
 import { clockToken, SystemClock } from "#shared/domain";
@@ -24,6 +25,7 @@ export function register(): void {
   provide(clockToken, () => new SystemClock());
   provide(configToken, () => readConfig(process.env));
   provide(databaseToken, connect);
+  provide(commandLogToken, () => new DrizzleCommandLog());
   provide(sessionGateToken, () => new CookieSessionGate());
 
   provide(accessRepoToken, () => new DrizzleAccessRepository());

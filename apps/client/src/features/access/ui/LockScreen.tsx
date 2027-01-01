@@ -18,11 +18,13 @@ const FaceIcon = () => (
 
 interface Props {
   setup?: boolean;
+  /** The server can't be reached, but something is kept on this device. */
+  offline?: boolean;
   supported?: boolean;
 }
 
 /** What everyone else sees. It says nothing about what is inside. */
-export const LockScreen = ({ setup = false, supported = AccessCommands.canUsePasskeys() }: Props) => {
+export const LockScreen = ({ setup = false, offline = false, supported = AccessCommands.canUsePasskeys() }: Props) => {
   const t = useT(strings);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,7 +40,9 @@ export const LockScreen = ({ setup = false, supported = AccessCommands.canUsePas
     <main className="flex min-h-dvh flex-col bg-pine px-6 pt-18 pb-12 text-white">
       <div className="mx-auto flex w-full max-w-sm flex-1 flex-col">
         <h1 className="font-bold font-display text-6xl leading-none">Voilà</h1>
-        <p className="mt-3 text-lg text-pine-text">{setup ? t("setup.text") : t("private")}</p>
+        <p className="mt-3 text-lg text-pine-text">
+          {setup ? t("setup.text") : offline ? t("openOffline") : t("private")}
+        </p>
         <div className="flex flex-1 flex-col items-center justify-center py-8" aria-hidden="true">
           <Stone className="h-10 w-19 translate-x-1.5 bg-pine-soft" />
           <Stone shape="b" className="h-12.5 w-34 -translate-x-2 bg-[#34685f]" />

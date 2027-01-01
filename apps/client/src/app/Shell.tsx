@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { strings } from "#app/language";
+import { AccessCommands } from "#features/access";
+import { SyncBanner } from "#features/sync";
 import { useT } from "#shared/hooks";
 import { Clock, cn } from "#shared/lib";
 
@@ -17,7 +19,10 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   ];
   return (
     <div className="flex min-h-dvh flex-col md:flex-col-reverse">
-      <div className="flex flex-1 flex-col">{children}</div>
+      <div className="flex flex-1 flex-col">
+        <SyncBanner onUnlock={() => void AccessCommands.unlock()} />
+        {children}
+      </div>
       <nav
         aria-label={t("nav.label")}
         className="sticky bottom-0 z-5 flex items-center justify-between border-line border-t bg-white px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:gap-8 md:border-t-0 md:border-b md:px-8 md:py-3"

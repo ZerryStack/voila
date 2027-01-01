@@ -1,15 +1,16 @@
-import type { Entry, Goal, GoalId, Step } from "@voila/types";
-
-/** The same thing before it has been saved, when it may not have an ID yet. */
-type Draft<T extends { id: unknown }> = Omit<T, "id"> & { id: T["id"] | null };
-
-/** A goal as it is saved. A step or an entry with no ID yet is new. */
-export type GoalDraft = Omit<Goal, "id" | "steps" | "entries"> & { steps: Draft<Step>[]; entries: Draft<Entry>[] };
+import type { Goal, GoalChanges, GoalId } from "@voila/types";
 
 export interface GoalRepository {
   list(): Promise<Goal[]>;
+  /** What is different since a version. Everything, for version 0. */
+  changes(after: number): Promise<GoalChanges>;
+  /** Inside write(), this locks the goal, so changes to it happen one at a time. */
   find(id: GoalId): Promise<Goal | null>;
-  insert(draft: GoalDraft): Promise<Goal>;
-  save(id: GoalId, draft: GoalDraft): Promise<Goal>;
-  remove(id: GoalId): Promise<boolean>;
+  wasDeleted(id: GoalId): Promise<boolean>;
+  /** Adds it, or replaces what is there. */
+  save(goal: Goal): Promise<void>;
+  /** Hides it from everything above, and lets other devices hear about it. */
+  remove(id: GoalId, now: Date): Promise<void>;
+  /** Erases what was in goals deleted before a date, and says how many. That they were deleted is kept. */
+  eraseDeleted(before: Date): Promise<number>;
 }

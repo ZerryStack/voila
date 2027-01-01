@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { GoalCommands } from "#features/goals/application";
 import { PhotoInfo } from "#features/goals/domain";
 import { strings } from "#features/goals/language";
+import { GoalPhoto } from "#features/goals/ui/GoalPhoto";
 import { useT } from "#shared/hooks";
 import { cn } from "#shared/lib";
 import { Button, ConfirmDialog } from "#shared/ui";
@@ -40,12 +41,10 @@ export const PhotoGallery = ({ goal }: { goal: Goal }) => {
                 onClick={() => setOpen(photo)}
                 className="block w-full overflow-hidden rounded-2xl bg-fog"
               >
-                <img
-                  src={PhotoInfo.address(photo.id)}
+                <GoalPhoto
+                  photo={photo}
                   alt={alt(photo)}
-                  width={photo.width}
-                  height={photo.height}
-                  loading="lazy"
+                  explain
                   className={cn("w-full object-cover", photos.length > 1 ? "aspect-square" : "max-h-112")}
                 />
               </button>
@@ -83,7 +82,7 @@ export const PhotoGallery = ({ goal }: { goal: Goal }) => {
       >
         {open && (
           <div className="flex h-full flex-col px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <img src={PhotoInfo.address(open.id)} alt={alt(open)} className="min-h-0 flex-1 object-contain" />
+            <GoalPhoto explain photo={open} alt={alt(open)} className="min-h-0 flex-1 object-contain" />
             <div className="flex flex-row-reverse justify-between gap-4 px-2 pt-3">
               <Button kind="quiet" className="text-white" onClick={() => setOpen(null)}>
                 {t("photos.close")}

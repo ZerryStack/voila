@@ -1,44 +1,52 @@
+import { GoalRules, RuleError } from "@voila/domain";
 import {
   type AccessStatus,
-  type AddCount,
-  type AddEntry,
   type ApiError,
   type Backup,
-  type CreateGoal,
-  type FinishGoal,
+  type CommandResult,
+  type CommandResults,
   type Goal,
-  type LogWin,
+  type GoalChanges,
+  type GoalCommand,
+  GoalCommandSchema,
+  type GoalId,
   PhotoId,
-  type SetSomeday,
-  type SetStep,
+  type SubmitCommands,
 } from "@voila/types";
 import { addHours } from "date-fns";
 import { HttpResponse, http } from "msw";
-import { makeEntry, makeFinishedGoal, makeGoal, makePhoto, makeStep, TODAY } from "#testing/factories";
+import { makeFinishedGoal, TODAY } from "#testing/factories";
 import { BACKUP_DAYS, GOALS, PASSKEYS } from "#testing/fixtures";
 import { drawPhoto } from "#testing/photo.mock";
 
 const SIGNED_IN: AccessStatus = { state: "signed_in", locksAt: addHours(TODAY, 1).toISOString() };
 
 const refused = (status: number, error: ApiError) => HttpResponse.json(error, { status });
-const gone = () => refused(404, { code: "not_found", message: "That goal is gone." });
-
 /**
- * What the server says in every story. The real gateway, collection and commands run on top of it. It remembers what a
- * story changes, and each story starts again with the same goals.
+ * What the server says in every story. The real collection, queue and commands run on top of it, and it runs the real
+ * rules. It remembers what a story changes, and each story starts again with the same goals.
  */
-export const apiHandlers = () => {
-  const goals = new Map(GOALS.map((goal) => [String(goal.id), goal]));
-  const change = async (id: string, apply: (goal: Goal) => Goal | Promise<Goal>, status = 200) => {
-    const goal = goals.get(id);
-    if (!goal) return gone();
-    const changed = await apply(goal);
-    goals.set(id, changed);
-    return HttpResponse.json(changed, { status });
+export const apiHandlers = (start: readonly Goal[] = GOALS) => {
+  const goals = new Map(start.map((goal) => [goal.id, goal]));
+  const versions = new Map(start.map(({ id }) => [id, 1]));
+  const deleted = new Map<GoalId, number>();
+  let version = 1;
+  const keep = (goal: Goal) => {
+    goals.set(goal.id, goal);
+    versions.set(goal.id, ++version);
   };
-  const add = (goal: Goal) => {
-    goals.set(String(goal.id), goal);
-    return HttpResponse.json(goal, { status: 201 });
+  const run = (input: unknown): CommandResult => {
+    const command = GoalCommandSchema.parse(input);
+    try {
+      const before = goals.get(command.goalId) ?? null;
+      const after = GoalRules.apply(before, command, TODAY);
+      if (after) keep(after);
+      else if (goals.delete(command.goalId)) deleted.set(command.goalId, ++version);
+      return { id: command.id, status: "applied" };
+    } catch (error) {
+      if (!(error instanceof RuleError)) throw error;
+      return { id: command.id, status: "rejected", code: error.code, message: error.message };
+    }
   };
 
   return [
@@ -49,78 +57,33 @@ export const apiHandlers = () => {
     http.get("/api/settings", () => HttpResponse.json({ lockAfter: "1_hour" })),
     http.put("/api/settings", () => HttpResponse.json(SIGNED_IN)),
 
-    http.get("/api/goals", () => HttpResponse.json([...goals.values()])),
-    http.post<never, CreateGoal>("/api/goals", async ({ request }) => {
-      const { countTo, steps, ...goal } = await request.json();
-      const counter = countTo === null ? null : { done: 0, target: countTo };
-      return add(makeGoal({ ...goal, counter, steps: steps.map((text) => makeStep({ text })) }));
+    http.get("/api/goals", ({ request }) => {
+      const after = Number(new URL(request.url).searchParams.get("after") ?? 0);
+      return HttpResponse.json<GoalChanges>({
+        version,
+        goals: [...goals.values()].filter(({ id }) => (versions.get(id) ?? 0) > after),
+        deleted: [...deleted].filter(([, at]) => at > after).map(([id]) => id),
+      });
     }),
-    http.post<never, LogWin>("/api/goals/wins", async ({ request }) => add(makeFinishedGoal(await request.json()))),
+    http.post<never, SubmitCommands>("/api/commands", async ({ request }) =>
+      HttpResponse.json<CommandResults>({ results: (await request.json()).commands.map(run) }),
+    ),
     http.post<never, Backup>("/api/goals/import", async ({ request }) => {
       const known = new Set([...goals.values()].map(({ title }) => title));
       const saved = (await request.json()).goals;
       const missing = saved.filter(({ title }) => !known.has(title));
-      for (const goal of missing) {
-        add(makeGoal({ ...goal, steps: goal.steps.map(makeStep), entries: goal.entries.map(makeEntry) }));
-      }
+      for (const goal of missing)
+        keep(
+          GoalRules.restore(
+            goal,
+            () => crypto.randomUUID(),
+            () => true,
+          ),
+        );
       return HttpResponse.json({ added: missing.length, skipped: saved.length - missing.length });
     }),
-    http.put<{ id: string }, FinishGoal>("/api/goals/:id/finish", ({ params, request }) =>
-      change(params.id, async (goal) => ({ ...goal, ...(await request.json()), someday: false })),
-    ),
-    http.delete<{ id: string }>("/api/goals/:id/finish", ({ params }) =>
-      change(params.id, (goal) => ({ ...goal, finishedOn: null })),
-    ),
-    http.put<{ id: string }, SetSomeday>("/api/goals/:id/someday", ({ params, request }) =>
-      change(params.id, async (goal) => ({ ...goal, ...(await request.json()) })),
-    ),
-    http.put<{ id: string; stepId: string }, SetStep>("/api/goals/:id/steps/:stepId", ({ params, request }) =>
-      change(params.id, async (goal) => {
-        const { done } = await request.json();
-        return {
-          ...goal,
-          steps: goal.steps.map((step) => (String(step.id) === params.stepId ? { ...step, done } : step)),
-        };
-      }),
-    ),
-    http.post<{ id: string }, AddCount>("/api/goals/:id/count", ({ params, request }) =>
-      change(params.id, async (goal) => {
-        const { by } = await request.json();
-        return { ...goal, counter: goal.counter && { ...goal.counter, done: goal.counter.done + by } };
-      }),
-    ),
-    http.post<{ id: string }, AddEntry>("/api/goals/:id/entries", ({ params, request }) =>
-      change(
-        params.id,
-        async (goal) => ({ ...goal, entries: [...goal.entries, makeEntry(await request.json())] }),
-        201,
-      ),
-    ),
-    http.delete<{ id: string; entryId: string }>("/api/goals/:id/entries/:entryId", ({ params }) =>
-      change(params.id, (goal) => ({
-        ...goal,
-        entries: goal.entries.filter(({ id }) => String(id) !== params.entryId),
-      })),
-    ),
-    http.post<{ id: string }>("/api/goals/:id/photos", ({ params, request }) =>
-      change(
-        params.id,
-        (goal) => {
-          const size = new URL(request.url).searchParams;
-          const photo = makePhoto({ width: Number(size.get("width")), height: Number(size.get("height")) });
-          return { ...goal, photos: [...goal.photos, photo] };
-        },
-        201,
-      ),
-    ),
-    http.delete<{ id: string; photoId: string }>("/api/goals/:id/photos/:photoId", ({ params }) =>
-      change(params.id, (goal) => ({ ...goal, photos: goal.photos.filter(({ id }) => id !== params.photoId) })),
-    ),
-    http.delete<{ id: string }>("/api/goals/:id", ({ params }) => {
-      goals.delete(params.id);
-      return new HttpResponse(null, { status: 204 });
-    }),
 
+    http.put("/api/photos/:id", () => new HttpResponse(null, { status: 204 })),
     http.get<{ id: string }>("/api/photos/:id", ({ params }) =>
       HttpResponse.text(drawPhoto(PhotoId(params.id)), { headers: { "Content-Type": "image/svg+xml" } }),
     ),
@@ -156,4 +119,22 @@ export const MockApi = {
     http[method](`/api${path}`, () => refused(401, { code: "not_signed_in", message: "Unlock Voilà to continue." })),
 
   offline: (path: `/${string}`) => http.get(`/api${path}`, () => HttpResponse.error()),
+
+  /** An account with these goals instead of the usual ones. */
+  goals: (goals: readonly Goal[]) => apiHandlers(goals),
+
+  /** The server knows something this device doesn't, and says no to one kind of command. */
+  refuseCommand: (type: GoalCommand["type"], message: string) =>
+    http.post<never, SubmitCommands>("/api/commands", async ({ request }) =>
+      HttpResponse.json<CommandResults>({
+        results: (await request.json()).commands.map((command) =>
+          command.type === type
+            ? { id: command.id, status: "rejected", code: "rule_broken", message }
+            : { id: command.id, status: "applied" },
+        ),
+      }),
+    ),
+
+  /** Changes can't be sent for now. */
+  commandsDown: () => http.post("/api/commands", () => HttpResponse.error()),
 } as const;

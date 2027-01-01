@@ -1,79 +1,83 @@
-import type {
-  AddEntry,
-  CreateGoal,
+import { RuleError } from "@voila/domain";
+import {
+  CommandId,
   EntryId,
-  FinishGoal,
-  Goal,
+  type Goal,
+  type GoalCommand,
+  type GoalCommandOf,
+  GoalCommandSchema,
   GoalId,
-  LogWin,
+  type LocalDate,
   PhotoId,
   StepId,
-  UpdateGoal,
 } from "@voila/types";
 import { shrinkPhoto } from "#features/goals/application/shrink-photo";
-import { goalsCollection } from "#features/goals/data";
+import { goalsCollection, PhotoFiles } from "#features/goals/data";
+import { GoalEdit, type GoalInput } from "#features/goals/domain";
 import { strings } from "#features/goals/language";
-import { request } from "#shared/api";
+import { Clock } from "#shared/lib";
+import { CommandQueue } from "#shared/sync";
 import { attempt } from "#shared/toast";
 
-/** Writes the server's answer into the collection, so every screen shows it without asking again. */
-const keep = async (goal: Goal): Promise<Goal> => {
+type Input<T extends GoalCommand["type"]> = Omit<GoalCommandOf<T>, "id" | "issuedAt" | "type" | "goalId">;
+
+const uuid = () => crypto.randomUUID();
+
+/**
+ * Submits a command and returns the goal as it now looks, or the last it looked when it was deleted. The server hears
+ * about it when it can. Mistakes in what was typed are caught here, by the same schema the server uses.
+ */
+const submit = async <T extends GoalCommand["type"]>(type: T, goalId: GoalId, input: Input<T>): Promise<Goal> => {
   await goalsCollection.preload();
-  await goalsCollection.utils.writeUpsert(goal);
+  const command = GoalCommandSchema.safeParse({
+    ...input,
+    id: CommandId(uuid()),
+    issuedAt: Clock.now().toISOString(),
+    type,
+    goalId,
+  });
+  if (!command.success) throw new RuleError(command.error.issues[0]?.message ?? strings.t("invalid"));
+  const before = goalsCollection.get(goalId);
+  await CommandQueue.submit(command.data);
+  const goal = goalsCollection.get(goalId) ?? before;
+  if (!goal) throw new Error("The goal didn't appear.");
   return goal;
 };
 
-/** What I can do with a goal. Each says so itself when it fails, and returns null. */
+/** What I can do with a goal. Each says so itself when it can't be done, and returns null. */
 export const GoalCommands = {
-  create: (input: CreateGoal) => attempt(async () => keep(await request<Goal>("POST", "/goals", input))),
-  logWin: (input: LogWin) => attempt(async () => keep(await request<Goal>("POST", "/goals/wins", input))),
-  update: (id: GoalId, input: UpdateGoal) =>
-    attempt(async () => keep(await request<Goal>("PUT", `/goals/${id}`, input))),
-  finish: (id: GoalId, input: FinishGoal) =>
-    attempt(async () => keep(await request<Goal>("PUT", `/goals/${id}/finish`, input))),
-  reopen: (id: GoalId) => attempt(async () => keep(await request<Goal>("DELETE", `/goals/${id}/finish`))),
-
-  remove: (id: GoalId) =>
+  create: ({ steps, ...input }: GoalInput & { someday: boolean }) =>
+    attempt(() =>
+      submit("goal.create", GoalId(uuid()), {
+        ...input,
+        steps: steps.map(({ text }) => ({ id: StepId(uuid()), text })),
+      }),
+    ),
+  logWin: (input: Input<"goal.logWin">) => attempt(() => submit("goal.logWin", GoalId(uuid()), input)),
+  update: (goal: Goal, input: GoalInput) =>
     attempt(async () => {
-      await request("DELETE", `/goals/${id}`);
-      await goalsCollection.utils.writeDelete(id);
-      return id;
+      const edit = GoalEdit.between(goal, input, () => StepId(uuid()));
+      return edit ? submit("goal.edit", goal.id, edit) : goal;
     }),
+  finish: (id: GoalId, input: Input<"goal.finish">) => attempt(() => submit("goal.finish", id, input)),
+  reopen: (id: GoalId) => attempt(() => submit("goal.reopen", id, {})),
+  setSomeday: (id: GoalId, someday: boolean) => attempt(() => submit("goal.setSomeday", id, { someday })),
+  remove: (id: GoalId) => attempt(() => submit("goal.delete", id, {})),
 
-  /** Shows at once, and goes back if the server says no. */
-  setStep: (id: GoalId, stepId: StepId, done: boolean) =>
-    attempt(async () => {
-      const change = goalsCollection.update(id, (draft) => {
-        const step = draft.steps.find((candidate) => candidate.id === stepId);
-        if (step) step.done = done;
-      });
-      await change.when("settled");
-      return id;
-    }),
+  setStep: (id: GoalId, stepId: StepId, done: boolean) => attempt(() => submit("step.setDone", id, { stepId, done })),
+  count: (id: GoalId, by: 1 | -1) => attempt(() => submit("goal.count", id, { by })),
 
-  /** Shows at once, like a step. */
-  count: (id: GoalId, by: 1 | -1) =>
-    attempt(async () => {
-      const change = goalsCollection.update(id, (draft) => {
-        if (draft.counter) draft.counter.done = Math.max(0, draft.counter.done + by);
-      });
-      await change.when("settled");
-      return id;
-    }),
+  addEntry: (id: GoalId, input: { writtenOn: LocalDate; text: string }) =>
+    attempt(() => submit("entry.add", id, { entryId: EntryId(uuid()), ...input })),
+  removeEntry: (id: GoalId, entryId: EntryId) => attempt(() => submit("entry.remove", id, { entryId })),
 
-  setSomeday: (id: GoalId, someday: boolean) =>
-    attempt(async () => keep(await request<Goal>("PUT", `/goals/${id}/someday`, { someday }))),
-
-  addEntry: (id: GoalId, input: AddEntry) =>
-    attempt(async () => keep(await request<Goal>("POST", `/goals/${id}/entries`, input))),
-  removeEntry: (id: GoalId, entryId: EntryId) =>
-    attempt(async () => keep(await request<Goal>("DELETE", `/goals/${id}/entries/${entryId}`))),
-
+  /** The picture is kept on this device until the server has it. */
   addPhoto: (id: GoalId, file: Blob) =>
     attempt(async () => {
       const { image, size } = await shrinkPhoto(file);
-      return keep(await request<Goal>("POST", `/goals/${id}/photos?width=${size.width}&height=${size.height}`, image));
+      const photo = { ...size, id: PhotoId(`${Clock.now().getTime()}-${uuid()}`) };
+      await PhotoFiles.keep(photo.id, image);
+      return submit("photo.add", id, { photo });
     }, strings.t("photos.unreadable")),
-  removePhoto: (id: GoalId, photoId: PhotoId) =>
-    attempt(async () => keep(await request<Goal>("DELETE", `/goals/${id}/photos/${photoId}`))),
+  removePhoto: (id: GoalId, photoId: PhotoId) => attempt(() => submit("photo.remove", id, { photoId })),
 } as const;

@@ -1,115 +1,152 @@
-import type { Goal, GoalId } from "@voila/types";
-import { and, asc, eq, notInArray } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
-import type { GoalDraft, GoalRepository } from "#features/goals/domain";
-import { currentDb, goalEntries, goalPhotos, goalSteps, goals } from "#shared/database";
+import type { Goal, GoalChanges, GoalId } from "@voila/types";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray } from "drizzle-orm";
+import type { GoalRepository } from "#features/goals/domain";
+import { currentDb, currentVersion, goalEntries, goalPhotos, goalSteps, goals, nextVersion } from "#shared/database";
 
 type GoalRow = typeof goals.$inferSelect;
 type Parts = Pick<Goal, "steps" | "entries" | "photos">;
 
-const toGoal = ({ countTarget, countDone, ...row }: GoalRow, parts: Parts): Goal => ({
+const toGoal = (
+  { countTarget, countDone, version: _version, deletedAt: _deletedAt, ...row }: GoalRow,
+  parts: Parts,
+): Goal => ({
   ...row,
   createdAt: row.createdAt.toISOString(),
   counter: countTarget === null ? null : { done: countDone, target: countTarget },
   ...parts,
 });
 
-const toRow = (draft: GoalDraft) => ({
-  title: draft.title,
-  area: draft.area,
-  why: draft.why,
-  targetOn: draft.targetOn,
-  finishedOn: draft.finishedOn,
-  note: draft.note,
-  someday: draft.someday,
-  countTarget: draft.counter?.target ?? null,
-  countDone: draft.counter?.done ?? 0,
-  createdAt: new Date(draft.createdAt),
+const toRow = (goal: Goal, version: number): GoalRow => ({
+  id: goal.id,
+  title: goal.title,
+  area: goal.area,
+  why: goal.why,
+  targetOn: goal.targetOn,
+  finishedOn: goal.finishedOn,
+  note: goal.note,
+  someday: goal.someday,
+  countTarget: goal.counter?.target ?? null,
+  countDone: goal.counter?.done ?? 0,
+  createdAt: new Date(goal.createdAt),
+  version,
+  deletedAt: null,
 });
+
+/** What everything but syncing should see. */
+const notDeleted = isNull(goals.deletedAt);
 
 export class DrizzleGoalRepository implements GoalRepository {
   async list(): Promise<Goal[]> {
-    const rows = await currentDb().select().from(goals).orderBy(asc(goals.id));
-    const partsOf = await this.parts();
-    return rows.map((row) => toGoal(row, partsOf(row.id)));
+    const rows = await currentDb().select().from(goals).where(notDeleted).orderBy(asc(goals.createdAt), asc(goals.id));
+    return this.withParts(rows);
   }
 
-  /** Locks the row, so two changes to one goal inside write() can't overwrite each other. */
+  /**
+   * The version is read first. A goal that changes right after that may be sent twice, which does no harm. Read last, it
+   * could be missed.
+   */
+  async changes(after: number): Promise<GoalChanges> {
+    const db = currentDb();
+    const version = await currentVersion();
+    const changed = await db.select().from(goals).where(gt(goals.version, after)).orderBy(asc(goals.createdAt));
+    const [gone, kept] = [changed.filter((row) => row.deletedAt), changed.filter((row) => !row.deletedAt)];
+    return { version, goals: await this.withParts(kept), deleted: gone.map(({ id }) => id) };
+  }
+
   async find(id: GoalId): Promise<Goal | null> {
-    const [row] = await currentDb().select().from(goals).where(eq(goals.id, id)).for("update");
-    return row ? toGoal(row, (await this.parts(id))(id)) : null;
+    const rows = await currentDb()
+      .select()
+      .from(goals)
+      .where(and(eq(goals.id, id), notDeleted))
+      .for("update");
+    return (await this.withParts(rows))[0] ?? null;
   }
 
-  async insert(draft: GoalDraft): Promise<Goal> {
-    const [row] = await currentDb().insert(goals).values(toRow(draft)).returning();
-    if (!row) throw new Error("The goal was not inserted.");
-    return this.saveParts(row, draft);
+  async wasDeleted(id: GoalId): Promise<boolean> {
+    const rows = await currentDb()
+      .select({ id: goals.id })
+      .from(goals)
+      .where(and(eq(goals.id, id), isNotNull(goals.deletedAt)));
+    return rows.length > 0;
   }
 
-  async save(id: GoalId, draft: GoalDraft): Promise<Goal> {
-    const [row] = await currentDb().update(goals).set(toRow(draft)).where(eq(goals.id, id)).returning();
-    if (!row) throw new Error("The goal was not saved.");
-    return this.saveParts(row, draft);
-  }
-
-  async remove(id: GoalId): Promise<boolean> {
-    const removed = await currentDb().delete(goals).where(eq(goals.id, id)).returning({ id: goals.id });
-    return removed.length > 0;
-  }
-
-  /** What belongs to one goal, or to every goal, ready to be looked up. */
-  private async parts(only?: GoalId): Promise<(id: GoalId) => Parts> {
+  async save(goal: Goal): Promise<void> {
     const db = currentDb();
-    const of = <T extends PgColumn>(column: T) => (only === undefined ? undefined : eq(column, only));
-    const steps = Map.groupBy(
-      await db.select().from(goalSteps).where(of(goalSteps.goalId)).orderBy(asc(goalSteps.position)),
-      ({ goalId }) => goalId,
-    );
-    const entries = Map.groupBy(
-      await db
-        .select()
-        .from(goalEntries)
-        .where(of(goalEntries.goalId))
-        .orderBy(asc(goalEntries.writtenOn), asc(goalEntries.id)),
-      ({ goalId }) => goalId,
-    );
-    // An ID starts with the time, so this is the order they were added in.
-    const photos = Map.groupBy(
-      await db.select().from(goalPhotos).where(of(goalPhotos.goalId)).orderBy(asc(goalPhotos.id)),
-      ({ goalId }) => goalId,
-    );
-    return (id) => ({
-      steps: (steps.get(id) ?? []).map(({ id, text, done }) => ({ id, text, done })),
-      entries: (entries.get(id) ?? []).map(({ id, writtenOn, text }) => ({ id, writtenOn, text })),
-      photos: (photos.get(id) ?? []).map(({ id, width, height }) => ({ id, width, height })),
-    });
-  }
+    const goalId = goal.id;
+    const row = toRow(goal, await nextVersion());
+    await db.insert(goals).values(row).onConflictDoUpdate({ target: goals.id, set: row });
 
-  private async saveParts(row: GoalRow, draft: GoalDraft): Promise<Goal> {
-    const db = currentDb();
-    const goalId = row.id;
-
-    const steps = draft.steps.flatMap(({ id }) => id ?? []);
-    await db.delete(goalSteps).where(and(eq(goalSteps.goalId, goalId), notInArray(goalSteps.id, steps)));
-    for (const [position, { id, text, done }] of draft.steps.entries()) {
-      if (id === null) await db.insert(goalSteps).values({ goalId, position, text, done });
-      else await db.update(goalSteps).set({ position, text, done }).where(eq(goalSteps.id, id));
+    const steps = goal.steps.map(({ id, text, done }, position) => ({ id, goalId, position, text, done }));
+    const keptSteps = steps.map(({ id }) => id);
+    await db.delete(goalSteps).where(and(eq(goalSteps.goalId, goalId), notInArray(goalSteps.id, keptSteps)));
+    for (const step of steps) {
+      await db.insert(goalSteps).values(step).onConflictDoUpdate({ target: goalSteps.id, set: step });
     }
 
     // Entries and photos are added and removed, never changed.
-    const entries = draft.entries.flatMap(({ id }) => id ?? []);
-    await db.delete(goalEntries).where(and(eq(goalEntries.goalId, goalId), notInArray(goalEntries.id, entries)));
-    const written = draft.entries.filter(({ id }) => id === null);
-    if (written.length > 0) {
-      await db.insert(goalEntries).values(written.map(({ writtenOn, text }) => ({ goalId, writtenOn, text })));
+    const keptEntries = goal.entries.map(({ id }) => id);
+    await db.delete(goalEntries).where(and(eq(goalEntries.goalId, goalId), notInArray(goalEntries.id, keptEntries)));
+    if (goal.entries.length > 0) {
+      const entries = goal.entries.map((entry, position) => ({ ...entry, goalId, position }));
+      await db.insert(goalEntries).values(entries).onConflictDoNothing();
     }
 
-    const photos = draft.photos.map(({ id }) => id);
-    await db.delete(goalPhotos).where(and(eq(goalPhotos.goalId, goalId), notInArray(goalPhotos.id, photos)));
-    if (draft.photos.length > 0) {
-      const added = draft.photos.map(({ id, width, height }) => ({ id, goalId, width, height }));
-      await db.insert(goalPhotos).values(added).onConflictDoNothing();
+    const keptPhotos = goal.photos.map(({ id }) => id);
+    await db.delete(goalPhotos).where(and(eq(goalPhotos.goalId, goalId), notInArray(goalPhotos.id, keptPhotos)));
+    if (goal.photos.length > 0) {
+      const photos = goal.photos.map(({ id, width, height }) => ({ id, goalId, width, height }));
+      // A goal brought back from a backup takes its photos over from the deleted one.
+      await db.insert(goalPhotos).values(photos).onConflictDoUpdate({ target: goalPhotos.id, set: { goalId } });
     }
-    return toGoal(row, (await this.parts(goalId))(goalId));
+  }
+
+  async remove(id: GoalId, now: Date): Promise<void> {
+    await currentDb()
+      .update(goals)
+      .set({ deletedAt: now, version: await nextVersion() })
+      .where(and(eq(goals.id, id), notDeleted));
+  }
+
+  async eraseDeleted(before: Date): Promise<number> {
+    const db = currentDb();
+    const erased = await db
+      .update(goals)
+      .set({ title: "", why: "", note: "" })
+      .where(and(lt(goals.deletedAt, before), ne(goals.title, "")))
+      .returning({ id: goals.id });
+    const ids = erased.map(({ id }) => id);
+    await db.delete(goalSteps).where(inArray(goalSteps.goalId, ids));
+    await db.delete(goalEntries).where(inArray(goalEntries.goalId, ids));
+    await db.delete(goalPhotos).where(inArray(goalPhotos.goalId, ids));
+    return ids.length;
+  }
+
+  /** Adds what belongs to each goal. */
+  private async withParts(rows: GoalRow[]): Promise<Goal[]> {
+    if (rows.length === 0) return [];
+    const db = currentDb();
+    const ids = rows.map(({ id }) => id);
+    const byGoal = <T extends { goalId: GoalId }>(parts: T[]) => Map.groupBy(parts, ({ goalId }) => goalId);
+    const steps = byGoal(
+      await db.select().from(goalSteps).where(inArray(goalSteps.goalId, ids)).orderBy(asc(goalSteps.position)),
+    );
+    const entries = byGoal(
+      await db
+        .select()
+        .from(goalEntries)
+        .where(inArray(goalEntries.goalId, ids))
+        .orderBy(asc(goalEntries.writtenOn), asc(goalEntries.position)),
+    );
+    // An ID starts with the time, so this is the order they were added in.
+    const photos = byGoal(
+      await db.select().from(goalPhotos).where(inArray(goalPhotos.goalId, ids)).orderBy(asc(goalPhotos.id)),
+    );
+    return rows.map((row) =>
+      toGoal(row, {
+        steps: (steps.get(row.id) ?? []).map(({ id, text, done }) => ({ id, text, done })),
+        entries: (entries.get(row.id) ?? []).map(({ id, writtenOn, text }) => ({ id, writtenOn, text })),
+        photos: (photos.get(row.id) ?? []).map(({ id, width, height }) => ({ id, width, height })),
+      }),
+    );
   }
 }

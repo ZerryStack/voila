@@ -1,6 +1,7 @@
 import { expect, fn, waitFor } from "storybook/test";
 import { useGoal } from "#features/goals/data";
 import { GoalDetail } from "#features/goals/ui/GoalDetail";
+import { SyncBanner } from "#features/sync";
 import { ToastList } from "#shared/ui";
 import preview from "#storybook/preview";
 import { COUNTED, FINISHED, IN_PROGRESS, MEMORY, MockApi, pickPhoto, SOMEDAY } from "#testing";
@@ -16,6 +17,7 @@ const meta = preview.meta({
     return (
       <div className="flex min-h-dvh flex-col">
         <ToastList />
+        <SyncBanner onUnlock={fn()} />
         {live.goal && <GoalDetail {...args} goal={live.goal} />}
       </div>
     );
@@ -33,11 +35,10 @@ export const TickingAStep = meta.story({
 });
 
 export const TickRefused = meta.story({
-  beforeEach: ({ msw }) =>
-    msw.use(MockApi.refuse("put", `/goals/${IN_PROGRESS.id}/steps/${IN_PROGRESS.steps[3]?.id}`, "That step is gone.")),
+  beforeEach: ({ msw }) => msw.use(MockApi.refuseCommand("step.setDone", "That step is gone.")),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByLabelText(NEXT));
-    await canvas.findByText("That step is gone.");
+    await canvas.findByText(/That step is gone/);
     await expect(canvas.getByLabelText(NEXT)).not.toBeChecked();
   },
 });
@@ -66,10 +67,10 @@ export const CountingToTheEnd = meta.story({
 
 export const CountRefused = meta.story({
   args: { goal: COUNTED },
-  beforeEach: ({ msw }) => msw.use(MockApi.refuse("post", `/goals/${COUNTED.id}/count`, "That goal isn't counted.")),
+  beforeEach: ({ msw }) => msw.use(MockApi.refuseCommand("goal.count", "That goal isn't counted.")),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Add one" }));
-    await canvas.findByText("That goal isn't counted.");
+    await canvas.findByText(/That goal isn't counted/);
     await expect(canvas.getByRole("status")).toHaveTextContent("10of 12");
   },
 });
@@ -134,5 +135,26 @@ export const RemovingAPhoto = meta.story({
     await canvas.findByRole("heading", { name: "Remove this photo?" });
     await userEvent.click(canvas.getByRole("button", { name: "Remove photo" }));
     await waitFor(() => expect(canvas.queryByAltText(`Photo 3 of “${MEMORY.title}”`)).toBeNull());
+  },
+});
+
+/** Nothing is lost when a change can't be sent. It stays on screen, and says that it is waiting. */
+export const WaitingToSend = meta.story({
+  args: { goal: COUNTED },
+  beforeEach: ({ msw }) => msw.use(MockApi.commandsDown()),
+  play: async ({ canvas, userEvent }) => {
+    const more = await canvas.findByRole("button", { name: "Add one" });
+    await userEvent.click(more);
+    await userEvent.click(more);
+    await canvas.findByText(/2 changes will sync later/);
+    await canvas.findByText("You got there. Mark it as done when you're ready.");
+  },
+});
+
+export const PhotoUnavailable = meta.story({
+  args: { goal: FINISHED },
+  beforeEach: ({ msw }) => msw.use(MockApi.offline(`/photos/${FINISHED.photos[0]?.id}`)),
+  play: async ({ canvas }) => {
+    await canvas.findByText("Shown when you're online");
   },
 });

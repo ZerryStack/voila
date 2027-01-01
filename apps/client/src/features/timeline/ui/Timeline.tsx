@@ -1,7 +1,7 @@
 import type { Area, Goal } from "@voila/types";
 import { useState } from "react";
 import { Link } from "wouter";
-import { AreaInfo, PhotoInfo } from "#features/goals";
+import { AreaInfo, GoalPhoto } from "#features/goals";
 import { TimelineView } from "#features/timeline/domain";
 import { strings } from "#features/timeline/language";
 import { useT } from "#shared/hooks";
@@ -84,10 +84,9 @@ export const Timeline = ({ goals }: { goals: readonly Goal[] }) => {
                     </span>
                   </span>
                   {goal.photos[0] && (
-                    <img
-                      src={PhotoInfo.address(goal.photos[0].id)}
+                    <GoalPhoto
+                      photo={goal.photos[0]}
                       alt=""
-                      loading="lazy"
                       className="size-14 shrink-0 rounded-xl bg-fog object-cover"
                     />
                   )}

@@ -5,7 +5,7 @@
   base = "/"
   # Server tests need Docker, which Netlify has not got. GitHub Actions runs them.
   # --frozen-lockfile stops a deploy that would run versions nobody tested.
-  command = "bun install --frozen-lockfile && bun run typecheck && bun run --filter @voila/types --filter @voila/client test && bun run build"
+  command = "bun install --frozen-lockfile && bun run typecheck && bun run --filter @voila/types --filter @voila/domain --filter @voila/client test && bun run build"
   publish = "apps/client/dist"
 
 [build.environment]
@@ -24,7 +24,7 @@
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    Content-Security-Policy = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     Permissions-Policy = "publickey-credentials-get=(self), publickey-credentials-create=(self), camera=(), microphone=(), geolocation=()"
     Referrer-Policy = "no-referrer"
     Strict-Transport-Security = "max-age=31536000"

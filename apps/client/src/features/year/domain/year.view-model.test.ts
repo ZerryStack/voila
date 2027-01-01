@@ -4,7 +4,7 @@ import { YearView } from "#features/year/domain/year.view-model";
 import { makeGoal } from "#testing/factories";
 
 const goal = (id: number, area: Area, day: string, note = "") =>
-  makeGoal({ id: GoalId(id), area, note, finishedOn: LocalDate(day) });
+  makeGoal({ id: GoalId(String(id)), area, note, finishedOn: LocalDate(day) });
 const goals = [
   goal(1, "home", "2024-05-01"),
   goal(2, "health", "2026-01-01", "Short"),

@@ -3,7 +3,8 @@ import { type Goal, GoalId, LocalDate, StepId } from "@voila/types";
 import { GoalEntity } from "#features/goals/domain/goal.entity";
 import { makeGoal } from "#testing/factories";
 
-const goal = (id: number, over: Partial<Goal> = {}) => makeGoal({ id: GoalId(id), ...over });
+const goal = (id: number, over: Partial<Goal> = {}) =>
+  makeGoal({ id: GoalId(String(id)), createdAt: `2026-01-01T00:00:0${id}.000Z`, ...over });
 const done = (id: number, day: string) => goal(id, { finishedOn: LocalDate(day) });
 
 test("finished goals come newest first, and the later one wins a tie", () => {
@@ -27,8 +28,8 @@ test("goals with a target come before goals without one", () => {
 });
 
 test("the next step is the first one not ticked", () => {
-  const step = (id: number, ticked: boolean) => ({ id: StepId(id), text: `${id}`, done: ticked });
-  expect(GoalEntity.nextStep({ steps: [step(1, true), step(2, false), step(3, false)] })?.id).toBe(StepId(2));
+  const step = (id: number, ticked: boolean) => ({ id: StepId(String(id)), text: `${id}`, done: ticked });
+  expect(GoalEntity.nextStep({ steps: [step(1, true), step(2, false), step(3, false)] })?.id).toBe(StepId("2"));
   expect(GoalEntity.nextStep({ steps: [step(1, true)] })).toBeNull();
 });
 
@@ -39,7 +40,7 @@ test("someday goals are kept apart until they start", () => {
 });
 
 test("progress goes by the count before the steps", () => {
-  const steps = [{ id: StepId(1), text: "One", done: true }];
+  const steps = [{ id: StepId("1"), text: "One", done: true }];
   expect(GoalEntity.progress({ counter: null, steps })).toEqual({ done: 1, target: 1 });
   expect(GoalEntity.progress({ counter: { done: 3, target: 12 }, steps })).toEqual({ done: 3, target: 12 });
   expect(GoalEntity.progress({ counter: null, steps: [] })).toBeNull();

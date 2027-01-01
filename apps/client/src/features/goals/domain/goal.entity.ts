@@ -13,7 +13,9 @@ export const GoalEntity = {
 
   /** Newest first. Two finished on one day keep the order they were added in, latest on top. */
   finished: (goals: readonly Goal[]): FinishedGoal[] =>
-    goals.filter(GoalEntity.isFinished).sort((a, b) => b.finishedOn.localeCompare(a.finishedOn) || b.id - a.id),
+    goals
+      .filter(GoalEntity.isFinished)
+      .sort((a, b) => b.finishedOn.localeCompare(a.finishedOn) || b.createdAt.localeCompare(a.createdAt)),
 
   finishedIn: (goals: readonly Goal[], year: number): FinishedGoal[] =>
     GoalEntity.finished(goals).filter((goal) => Day.year(goal.finishedOn) === year),
@@ -22,11 +24,15 @@ export const GoalEntity = {
   inProgress: (goals: readonly Goal[]): Goal[] =>
     goals
       .filter((goal) => !GoalEntity.isFinished(goal) && !goal.someday)
-      .sort((a, b) => (a.targetOn ?? "9999").localeCompare(b.targetOn ?? "9999") || a.id - b.id),
+      .sort(
+        (a, b) => (a.targetOn ?? "9999").localeCompare(b.targetOn ?? "9999") || a.createdAt.localeCompare(b.createdAt),
+      ),
 
   /** Ideas for later, the newest first. */
   someday: (goals: readonly Goal[]): Goal[] =>
-    goals.filter((goal) => !GoalEntity.isFinished(goal) && goal.someday).sort((a, b) => b.id - a.id),
+    goals
+      .filter((goal) => !GoalEntity.isFinished(goal) && goal.someday)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
 
   /** How far along it is: by its count if it has one, or else by its steps. Null when there is nothing to go by. */
   progress: (goal: Pick<Goal, "counter" | "steps">): Counter | null =>

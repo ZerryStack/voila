@@ -1,4 +1,5 @@
 import { ApiErrorSchema } from "@voila/types";
+import { Connection } from "#shared/api/connection";
 import { ApiFailure } from "#shared/api/failure";
 import type { Method, Request } from "#shared/api/gateway";
 import { SessionEnd } from "#shared/api/session-end";
@@ -19,10 +20,14 @@ const call = async (method: Method, path: string, body?: unknown): Promise<Respo
       method,
       headers: body === undefined ? {} : { "Content-Type": type },
       body: body === undefined ? null : file ? body : JSON.stringify(body),
+      signal: AbortSignal.timeout(file ? 60_000 : 15_000),
     });
   } catch {
+    Connection.setReachable(false);
     throw new ApiFailure("offline", "You seem to be offline. Try again when you're connected.");
   }
+  // Netlify answers for a server that is down with one of these.
+  Connection.setReachable(response.status < 500);
   if (!response.ok) {
     const failure = await failureFrom(response);
     if (failure.code === "not_signed_in") SessionEnd.announce();

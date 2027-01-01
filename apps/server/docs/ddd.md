@@ -13,13 +13,14 @@ The short version: code is split by **feature**, and each feature has only the l
 
 ## The monorepo
 
-| Path             | Package         | Holds                                                              |
-| ---------------- | --------------- | ------------------------------------------------------------------ |
-| `packages/types` | `@voila/types`  | Zod wire shapes, enums and branded IDs. Both apps import it        |
-| `apps/server`    | `@voila/server` | `features/`, `workflows/`, `shared/` and the function entry points |
-| `apps/client`    | `@voila/client` | The React app                                                      |
+| Path              | Package         | Holds                                                                 |
+| ----------------- | --------------- | --------------------------------------------------------------------- |
+| `packages/types`  | `@voila/types`  | Zod wire shapes, commands, enums and branded IDs. Both apps import it |
+| `packages/domain` | `@voila/domain` | The rules about goals, which both apps run                            |
+| `apps/server`     | `@voila/server` | `features/`, `workflows/`, `shared/` and the function entry points    |
+| `apps/client`     | `@voila/client` | The React app                                                         |
 
-`packages/types` imports neither app. The apps never import each other; they meet only at these shapes.
+Neither package imports an app. The apps never import each other; they meet only at these shapes and rules.
 
 **Bun is the toolchain, not the runtime.** Bun installs packages, runs scripts and runs tests. Netlify runs the deployed functions on Node.js, so nothing under `src/` may use `Bun.*` or `bun:*`. Test files may import `bun:test`.
 
@@ -90,27 +91,24 @@ Files are named by suffix:
 - **Tests** (`<name>.entity.test.ts`): beside the file, with no database and no network.
 
 ```ts
-// features/goals/domain/goal.entity.ts
-export const GoalEntity = {
-  isFinished: (goal: Pick<Goal, "finishedOn">): boolean => goal.finishedOn !== null,
-
-  finish: <T extends GoalDraft>(goal: T, input: FinishGoal, now: Date): T => {
-    if (input.finishedOn > GoalEntity.latestToday(now)) {
-      throw new BusinessLogicError("That day hasn't happened yet. Pick today or earlier.");
-    }
-    return { ...goal, finishedOn: input.finishedOn, note: input.note };
-  },
+// features/reminders/domain/reminder.entity.ts
+export const ReminderEntity = {
+  /** The calendar day it is in a time zone. */
+  today: (now: Date, timeZone: string): LocalDate =>
+    LocalDate(new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" }).format(now)),
 } as const;
 ```
 
 Entities are pure: they don't inject repositories or read the clock. A service loads the data, passes it in with the time, and saves the result. That keeps every rule testable with plain objects.
+
+The rules about goals are in `GoalRules`, in `@voila/domain`, because the client runs them as well. `GoalRules.apply(goal, command, now)` is the whole of it: what a goal looks like after a command, or a `RuleError` that says why not.
 
 Rules worth knowing, because they are easy to break by accident:
 
 - A goal is finished when `finishedOn` is set. There is no second status field that could disagree with it.
 - Steps never finish a goal. You can finish with steps still open, and ticking the last step changes nothing else.
 - Finishing a goal that is already finished changes its date and note.
-- "Already did it" creates a goal and finishes it in one request. It follows the same rules as any other finish.
+- "Did it" creates a goal and finishes it with one command. It follows the same rules as any other finish.
 - Dates a person picks are calendar days (`YYYY-MM-DD`), not instants, and date-fns does the arithmetic. The server runs in UTC, so a finish date may be up to one day ahead of the server's date, and no further.
 
 ### `http/`: routes and services
@@ -118,12 +116,22 @@ Rules worth knowing, because they are easy to break by accident:
 `<feature>.routes.ts` is a Hono app with the feature's routes. A route is one line: it reads the address and body with a Zod schema, calls a service and sends back what it returns.
 
 ```ts
-// features/goals/http/goals.routes.ts
-export const goalsRoutes = new Hono()
-  .get("/", async (c) => c.json(await GoalsService.list()))
-  .put("/:id/finish", goalParams, body(FinishGoalSchema), async (c) =>
-    c.json(await GoalsService.finish(c.req.valid("param").id, c.req.valid("json"))),
-  );
+// features/backups/http/backups.routes.ts
+export const backupsRoutes = new Hono().get("/", async (c) => c.json(await BackupsService.days()));
+```
+
+`<feature>.commands.ts` is the same idea for changes. It hands each type of command to a service:
+
+```ts
+// features/goals/http/goals.commands.ts
+export const goalCommands = defineCommands(GoalCommandSchema, {
+  "goal.create": GoalsService.add,
+  "goal.finish": GoalsService.change,
+  // …one for every type in the schema, or it doesn't compile
+});
+
+// functions/api.mts
+const app = privateApp().route("/commands", commandRoutes(goalCommands)).route("/goals", goalsRoutes);
 ```
 
 **Services** (`<name>.service.ts`) do the orchestration: inject repositories, load, call the entity, save inside `write()`.
@@ -134,15 +142,33 @@ export const goalsRoutes = new Hono()
 
 Writes go through `write()` from `#shared/database`, which runs one transaction. Repositories reach the connection with `currentDb()`, so a repository called inside `write()` joins that transaction without being passed anything.
 
-Guarantees that must hold when two requests race belong in the database as well as in the entity. Three matter here: one owner, one use per challenge, and one row per credential ID.
+Guarantees that must hold when two requests race belong in the database as well as in the entity. Four matter here: one owner, one use per challenge, one row per credential ID, and one row per command.
 
 ### `adapters/`: everything else outside
 
 An adapter implements a domain port against a library or service. Its file name starts with the technology: `access/adapters/simplewebauthn.passkey-verifier.ts`. It is the only server file that imports `@simplewebauthn/server`, so `access` can be tested without real cryptography.
 
+## Commands
+
+A goal is never changed by sending what it should look like. The client sends **what the person did**, as a typed command, to `POST /api/commands`, and the server runs it. That is what lets a device work offline: it keeps the commands and sends them later, in order.
+
+- **Each runs once.** A command's ID is made on the device and never changes. The `commands` table has a row for each that has run, written in the same transaction, so one that arrives twice gets its first answer again. The row says what type it was and how it ended, never what was in it.
+- **A no is final.** `rejected` comes with a reason for the person, and the next command still runs. Anything unexpected is a 500 instead, and the device sends the batch again.
+- **Say the change, not the result.** `goal.count` carries `by: 1`, so counting on two devices adds up. `goal.edit` carries only the fields that changed, so two edits to different fields both survive. For one field, the last to arrive wins. Deleting wins over everything.
+
+To add a command: add it to the feature's schema in `packages/types`, say what it does in `packages/domain`, and name its handler in `<feature>.commands.ts`. A new feature exports its own handlers and is added to `commandRoutes(...)` in `functions/api.mts`.
+
+Passkeys, settings, reminders and importing are ordinary routes, because they only make sense with a connection.
+
+### What is new
+
+`GET /api/goals?after=412` answers with the goals that changed since version 412, the IDs of those that were deleted, and the version it is now. Every `save` and `remove` takes the next number from `sync_state` with `nextVersion()`. That locks the row until the transaction ends, so versions appear in order and none can be skipped. Deleting sets `deleted_at` and takes a version like any other change, so devices hear about it. Repositories leave those rows out of everything but `changes`. After 30 days, when no backup has the goal any more, `sweep` erases what was in it and keeps the row.
+
+To sync another table, spread `synced()` into its columns in `schema.ts`. That adds `version` and `deleted_at`.
+
 ## Requests
 
-Addresses name things, and the method says what happens to them: `GET /api/goals`, `PUT /api/goals/:id/finish`, `DELETE /api/goals/:id`. A change answers with the whole goal as it is now, so the client never has to guess. Goal text travels only in bodies, never in an address, where logs would keep it.
+Addresses name things, and the method says what happens to them: `GET /api/goals`, `PUT /api/photos/:id`. Goal text travels only in bodies, never in an address, where logs would keep it.
 
 Every function starts from one of two Hono apps in `shared/http`:
 
@@ -188,11 +214,11 @@ Most work is a service inside one feature. Code belongs in `workflows/` when it 
 
 A workflow is a plain function in `<name>.workflow.ts`. It calls feature services or ports, and a file in `functions/` triggers it. Only `functions/` knows that Netlify is the scheduler.
 
-| Workflow | Trigger | Does                                                               |
-| -------- | ------- | ------------------------------------------------------------------ |
-| `sweep`  | Daily   | Deletes expired challenges and ended sessions                      |
-| `backup` | Daily   | Saves every goal, lets go of old backups, deletes unused photos    |
-| `remind` | Daily   | Sends each device a notification about goals close to their target |
+| Workflow | Trigger | Does                                                                                |
+| -------- | ------- | ----------------------------------------------------------------------------------- |
+| `sweep`  | Daily   | Deletes expired challenges and ended sessions, and erases goals deleted 30 days ago |
+| `backup` | Daily   | Saves every goal, lets go of old backups, deletes unused photos                     |
+| `remind` | Daily   | Sends each device a notification about goals close to their target                  |
 
 Three rules:
 
@@ -260,9 +286,9 @@ Every repository has its own test beside it, in the feature's `db/`. `bunfig.tom
 
 Run server tests with `bun run test`, or from `apps/server`, where Bun finds the `bunfig.toml`. They need Docker. GitHub Actions runs them, and Netlify's build doesn't.
 
-When a service depends on a lock, add a test to `<feature>.service.test.ts` that makes two requests at the same moment. It has to fail when you take the lock away.
+When a service depends on a lock, add a test to `<feature>.service.test.ts` or `<feature>.commands.test.ts` that makes two requests at the same moment. It has to fail when you take the lock away.
 
-Run `test:bundle` after adding a package or an alias. Netlify leaves packages out of the bundle as they are, and Node can't run TypeScript from one, so `tsconfig.json` has a `paths` entry that makes `@voila/types` part of the bundle. Nothing else notices when that breaks.
+Run `test:bundle` after adding a package or an alias. Netlify leaves packages out of the bundle as they are, and Node can't run TypeScript from one, so `tsconfig.json` has `paths` entries that make `@voila/types` and `@voila/domain` part of the bundle. `packages/domain` needs one of its own, for what it imports. Nothing else notices when that breaks.
 
 ## Changing the schema
 

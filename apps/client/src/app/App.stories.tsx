@@ -2,8 +2,9 @@ import { Routes } from "#app/Routes";
 import { Shell } from "#app/Shell";
 import { AccessGate } from "#features/access";
 import { ToastList } from "#shared/ui";
+import { Vault, VaultText } from "#shared/vault";
 import preview from "#storybook/preview";
-import { BUSY_YEAR, COUNTED, FINISHED, IN_PROGRESS, MockApi, SOMEDAY } from "#testing";
+import { BUSY_YEAR, COUNTED, FINISHED, GOALS, IN_PROGRESS, MockApi, SOMEDAY } from "#testing";
 
 /** Every screen, as it looks inside the whole app. */
 const meta = preview.meta({
@@ -25,15 +26,15 @@ const desktop = { viewport: { value: "desktop" } };
 export const Home = meta.story({});
 export const HomeTablet = meta.story({ globals: { viewport: { value: "tablet" } } });
 export const HomeDesktop = meta.story({ globals: desktop });
-export const HomeFirstRun = meta.story({ beforeEach: ({ msw }) => msw.use(MockApi.get("/goals", [])) });
+export const HomeFirstRun = meta.story({ beforeEach: ({ msw }) => msw.use(...MockApi.goals([])) });
 export const HomeFirstRunDesktop = meta.story({
   globals: desktop,
-  beforeEach: ({ msw }) => msw.use(MockApi.get("/goals", [])),
+  beforeEach: ({ msw }) => msw.use(...MockApi.goals([])),
 });
-export const HomeBusyYear = meta.story({ beforeEach: ({ msw }) => msw.use(MockApi.get("/goals", BUSY_YEAR)) });
+export const HomeBusyYear = meta.story({ beforeEach: ({ msw }) => msw.use(...MockApi.goals(BUSY_YEAR)) });
 export const HomeBusyYearDesktop = meta.story({
   globals: desktop,
-  beforeEach: ({ msw }) => msw.use(MockApi.get("/goals", BUSY_YEAR)),
+  beforeEach: ({ msw }) => msw.use(...MockApi.goals(BUSY_YEAR)),
 });
 export const AddGoal = meta.story({ parameters: { route: "/goals/new" } });
 export const GoalInProgress = meta.story({ parameters: { route: `/goals/${IN_PROGRESS.id}` } });
@@ -49,7 +50,7 @@ export const YearScreen = meta.story({ parameters: { route: "/year/2026" } });
 export const YearDesktop = meta.story({ globals: desktop, parameters: { route: "/year/2026" } });
 export const YearEmpty = meta.story({
   parameters: { route: "/year/2026" },
-  beforeEach: ({ msw }) => msw.use(MockApi.get("/goals", [])),
+  beforeEach: ({ msw }) => msw.use(...MockApi.goals([])),
 });
 export const SettingsScreen = meta.story({ parameters: { route: "/settings" } });
 export const SettingsDesktop = meta.story({ globals: desktop, parameters: { route: "/settings" } });
@@ -66,4 +67,34 @@ export const SessionEnded = meta.story({
 });
 export const Locked = meta.story({
   beforeEach: ({ msw }) => msw.use(MockApi.get("/access", { state: "locked", locksAt: null })),
+});
+
+/** Opened with Face ID and no server: everything kept here can be read and changed. */
+const keepHere = async () => {
+  const day = 24 * 60 * 60 * 1000;
+  await Vault.open("story", new Uint8Array(32).buffer, day);
+  await VaultText.set("goals", JSON.stringify({ version: 1, goals: GOALS, deleted: [] }));
+  return Vault.wipe;
+};
+export const OfflineHome = meta.story({
+  beforeEach: ({ msw }) => {
+    msw.use(MockApi.offline("/access"), MockApi.commandsDown());
+    return keepHere();
+  },
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByText(/You're offline/);
+    await userEvent.click(await canvas.findByRole("link", { name: new RegExp(COUNTED.title) }));
+    await userEvent.click(await canvas.findByRole("button", { name: "Add one" }));
+    await canvas.findByText("You're offline. 1 change will sync later.");
+  },
+});
+export const OfflineSettingsScreen = meta.story({
+  parameters: { route: "/settings" },
+  beforeEach: ({ msw }) => {
+    msw.use(MockApi.offline("/access"));
+    return keepHere();
+  },
+  play: async ({ canvas }) => {
+    await canvas.findByText(/need a connection/);
+  },
 });

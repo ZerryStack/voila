@@ -12,7 +12,9 @@
     "#goals": "./src/goals.ts",
     "#access": "./src/access.ts",
     "#backups": "./src/backups.ts",
-    "#reminders": "./src/reminders.ts"
+    "#reminders": "./src/reminders.ts",
+    "#commands": "./src/commands.ts",
+    "#goal-commands": "./src/goal-commands.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

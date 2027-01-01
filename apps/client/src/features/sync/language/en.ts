@@ -1,0 +1,21 @@
+export const en = {
+  label: "Syncing",
+  offline: "You're offline. Carry on, and your changes will sync later.",
+  offlineWaiting_one: "You're offline. {{count}} change will sync later.",
+  offlineWaiting_other: "You're offline. {{count}} changes will sync later.",
+  unlock: "You're back online.",
+  unlockWaiting_one: "You're back online. {{count}} change is waiting.",
+  unlockWaiting_other: "You're back online. {{count}} changes are waiting.",
+  unlockAction: "Unlock to sync",
+  sending_one: "Syncing {{count}} change…",
+  sending_other: "Syncing {{count}} changes…",
+  keepOpen: "Keep Voilà open so they aren't lost.",
+  problem: "A change couldn't be saved",
+  problemAbout: "A change to “{{about}}” couldn't be saved",
+  dismiss: "OK",
+  settings: {
+    title: "Without a connection",
+    on: "Your goals are kept on this device, encrypted. Face ID opens them, and changes you make sync when you're back online.",
+    off: "Nothing is kept on this device yet. Lock Voilà and unlock it once. If this stays, the passkey you use can't do it.",
+  },
+} as const;

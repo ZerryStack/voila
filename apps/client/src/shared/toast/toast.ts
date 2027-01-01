@@ -1,3 +1,4 @@
+import { RuleError } from "@voila/domain";
 import { useSyncExternalStore } from "react";
 import { ApiFailure } from "#shared/api";
 
@@ -43,7 +44,7 @@ export const attempt = async <T>(
   } catch (error) {
     // The lock screen already says what a session ending means.
     if (!(error instanceof ApiFailure && error.code === "not_signed_in")) {
-      Toasts.show(error instanceof ApiFailure ? error.message : fallback);
+      Toasts.show(error instanceof ApiFailure || error instanceof RuleError ? error.message : fallback);
     }
     return null;
   }
