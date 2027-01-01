@@ -1,0 +1,32 @@
+import { expect, test } from "bun:test";
+import { type Area, GoalId, LocalDate } from "@voila/types";
+import { YearView } from "#features/year/domain/year.view-model";
+import { makeGoal } from "#testing/factories";
+
+const goal = (id: number, area: Area, day: string, note = "") =>
+  makeGoal({ id: GoalId(id), area, note, finishedOn: LocalDate(day) });
+const goals = [
+  goal(1, "home", "2024-05-01"),
+  goal(2, "health", "2026-01-01", "Short"),
+  goal(3, "learning", "2026-02-01", "A longer note"),
+  goal(4, "learning", "2026-03-01"),
+];
+
+test("areas are counted, fullest first, and empty ones are left out", () => {
+  const { total, areas } = YearView.build(goals, 2026, 2027);
+  expect(total).toBe(3);
+  expect(areas).toEqual([
+    { area: "learning", count: 2 },
+    { area: "health", count: 1 },
+  ]);
+});
+
+test("the longest note is the one remembered", () => {
+  expect(YearView.build(goals, 2026, 2027).remembered?.note).toBe("A longer note");
+  expect(YearView.build(goals, 2024, 2027).remembered).toBeNull();
+});
+
+test("years with nothing in them are skipped, but this year can always be reached", () => {
+  expect(YearView.build(goals, 2026, 2027)).toMatchObject({ previous: 2024, next: 2027 });
+  expect(YearView.build(goals, 2027, 2027)).toMatchObject({ previous: 2026, next: null });
+});

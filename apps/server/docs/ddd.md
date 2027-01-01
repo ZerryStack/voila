@@ -1,0 +1,280 @@
+# Server architecture: DDD for the Voilà API
+
+Voilà keeps the goals one person has finished. The server owns that data and decides who may see it. It runs as a few Netlify functions, stores rows in Netlify Database (Postgres) through Drizzle, and answers plain HTTP requests from the React client with Hono.
+
+This document says how the server code is organized and where new code goes. The client uses the same ideas with its own layers: see [`apps/client/docs/ddd.md`](../../client/docs/ddd.md).
+
+The short version: code is split by **feature**, and each feature has only the layers it needs.
+
+- `domain/` holds the rules, the schemas and the ports. It does no I/O.
+- `http/` holds one-line Hono routes and the services behind them.
+- `db/` holds the Drizzle repositories.
+- `adapters/` holds the classes that talk to anything else outside the process.
+
+## The monorepo
+
+| Path             | Package         | Holds                                                              |
+| ---------------- | --------------- | ------------------------------------------------------------------ |
+| `packages/types` | `@voila/types`  | Zod wire shapes, enums and branded IDs. Both apps import it        |
+| `apps/server`    | `@voila/server` | `features/`, `workflows/`, `shared/` and the function entry points |
+| `apps/client`    | `@voila/client` | The React app                                                      |
+
+`packages/types` imports neither app. The apps never import each other; they meet only at these shapes.
+
+**Bun is the toolchain, not the runtime.** Bun installs packages, runs scripts and runs tests. Netlify runs the deployed functions on Node.js, so nothing under `src/` may use `Bun.*` or `bun:*`. Test files may import `bun:test`.
+
+## Three constraints that shape the code
+
+1. **The address is public and the data is not.** Every route needs a signed-in session, except the few `access` mounts in a function of their own. Forgetting to think about access must fail closed.
+2. **Nothing survives between requests.** A function may start cold on any call, so module-level state is a cache at best. Anything that matters is a row.
+3. **There is one owner.** There are no user accounts, roles or tenant columns. The database enforces that a second owner can't be created.
+
+## Layout
+
+```text
+apps/server/
+  drizzle.config.ts           writes migrations to <root>/netlify/database/migrations
+  dev/serve.ts                runs the API on your computer, on a local Postgres
+  src/
+    functions/                Netlify entry points, a few lines each
+      access.mts              what a visitor can call before unlocking, with a strict rate limit
+      api.mts                 everything else, behind the session check
+      sweep.mts               the daily schedule
+    di/
+      di.ts                   InjectionToken, provide, inject, reset
+      register.ts             the composition root: wires each token to its implementation
+    features/
+      <feature>/
+        domain/               <name>.schemas.ts, <name>.entity.ts, ports, tokens, fakes
+        http/                 <feature>.routes.ts, <name>.service.ts
+        db/                   <name>.repo.ts
+        adapters/             <technology>.<name>.ts
+    workflows/                work that spans features or that no request waits for
+    shared/                   no business meaning: nothing here imports a feature
+      domain/                 DomainError and its subclasses, the clock port
+      database/               connection, Drizzle schema, currentDb(), write()
+      http/                   publicApp, privateApp, body and params, the session gate port
+      config/                 environment variables, parsed once with Zod
+    testing/                  setupFakes, a test database, and the repository tests
+```
+
+Migrations sit at the repository root because Netlify applies only what it finds in `netlify/database/migrations`.
+
+## Features
+
+| Feature  | Owns                                                                                           | Layers                     |
+| -------- | ---------------------------------------------------------------------------------------------- | -------------------------- |
+| `access` | The owner, passkeys, challenges, sessions, the setup code and how long a session lasts         | domain, http, db, adapters |
+| `goals`  | Goals, their steps, areas of life, finishing and reopening a goal, the note, the data download | domain, http, db           |
+
+`goals` never asks who is calling. By the time one of its routes runs, `privateApp` has already checked the session.
+
+The stack, the timeline and the year view are not server features. They are ways of looking at goals, so they live in the client.
+
+## The layers
+
+Dependencies point inward: `http`, `db` and `adapters` may import `domain`, and `domain` imports none of them.
+
+### `domain/`: rules, schemas and ports
+
+Files are named by suffix:
+
+- **Schemas** (`<name>.schemas.ts`): Zod schemas the server needs and the client never sees, with the inferred type beside each one. A shape that crosses the wire goes in `@voila/types`, and the domain imports it from there.
+- **Entities** (`<name>.entity.ts`): an `as const` namespace named `<Name>Entity`, made of pure functions. Each takes a value and returns a new one or throws a `DomainError`.
+- **Ports** (`<name>-repo.ts`, `passkey-verifier.ts`): interfaces for what the domain needs from outside. Each has a **token** (`.token.ts`) and an in-memory **fake** (`.fake.ts`) beside it.
+- **Tests** (`<name>.entity.test.ts`): beside the file, with no database and no network.
+
+```ts
+// features/goals/domain/goal.entity.ts
+export const GoalEntity = {
+  isFinished: (goal: Pick<Goal, "finishedOn">): boolean => goal.finishedOn !== null,
+
+  finish: <T extends GoalDraft>(goal: T, input: FinishGoal, now: Date): T => {
+    if (input.finishedOn > GoalEntity.latestToday(now)) {
+      throw new BusinessLogicError("That day hasn't happened yet. Pick today or earlier.");
+    }
+    return { ...goal, finishedOn: input.finishedOn, note: input.note };
+  },
+} as const;
+```
+
+Entities are pure: they don't inject repositories or read the clock. A service loads the data, passes it in with the time, and saves the result. That keeps every rule testable with plain objects.
+
+Rules worth knowing, because they are easy to break by accident:
+
+- A goal is finished when `finishedOn` is set. There is no second status field that could disagree with it.
+- Steps never finish a goal. You can finish with steps still open, and ticking the last step changes nothing else.
+- Finishing a goal that is already finished changes its date and note.
+- "Already did it" creates a goal and finishes it in one request. It follows the same rules as any other finish.
+- Dates a person picks are calendar days (`YYYY-MM-DD`), not instants, and date-fns does the arithmetic. The server runs in UTC, so a finish date may be up to one day ahead of the server's date, and no further.
+
+### `http/`: routes and services
+
+`<feature>.routes.ts` is a Hono app with the feature's routes. A route is one line: it reads the address and body with a Zod schema, calls a service and sends back what it returns.
+
+```ts
+// features/goals/http/goals.routes.ts
+export const goalsRoutes = new Hono()
+  .get("/", async (c) => c.json(await GoalsService.list()))
+  .put("/:id/finish", goalParams, body(FinishGoalSchema), async (c) =>
+    c.json(await GoalsService.finish(c.req.valid("param").id, c.req.valid("json"))),
+  );
+```
+
+**Services** (`<name>.service.ts`) do the orchestration: inject repositories, load, call the entity, save inside `write()`.
+
+### `db/`: repositories
+
+`db/` implements the domain's repository interfaces with Drizzle (`DrizzleGoalRepository implements GoalRepository`). Rows are mapped to domain types here, and a Drizzle row type never leaves this folder.
+
+Writes go through `write()` from `#shared/database`, which runs one transaction. Repositories reach the connection with `currentDb()`, so a repository called inside `write()` joins that transaction without being passed anything.
+
+Guarantees that must hold when two requests race belong in the database as well as in the entity. Three matter here: one owner, one use per challenge, and one row per credential ID.
+
+### `adapters/`: everything else outside
+
+An adapter implements a domain port against a library or service. Its file name starts with the technology: `access/adapters/simplewebauthn.passkey-verifier.ts`. It is the only server file that imports `@simplewebauthn/server`, so `access` can be tested without real cryptography.
+
+## Requests
+
+Addresses name things, and the method says what happens to them: `GET /api/goals`, `PUT /api/goals/:id/finish`, `DELETE /api/goals/:id`. A change answers with the whole goal as it is now, so the client never has to guess. Goal text travels only in bodies, never in an address, where logs would keep it.
+
+Every function starts from one of two Hono apps in `shared/http`:
+
+- **`privateApp()`** checks the session before it matches a route. Anything mounted on it is private without doing anything, and a new route can't forget.
+- **`publicApp()`** has no session check. Only `functions/access.mts` uses it, and only for `publicAccessRoutes`.
+
+Both refuse a change whose `Origin` isn't this site, turn errors into one shape, and send `Cache-Control: no-store`. A test calls every private route as a stranger, and another lists the public routes exactly, so making something public always shows up in review.
+
+### Errors
+
+| Thrown                | Status | Meaning                                                                 |
+| --------------------- | ------ | ----------------------------------------------------------------------- |
+| Zod failure on input  | 400    | The first problem, in words, such as "Give the goal a name."            |
+| `NotSignedInError`    | 401    | No session, or it has ended. The client shows the lock                  |
+| `EntityNotFoundError` | 404    | The row doesn't exist                                                   |
+| `BusinessLogicError`  | 409    | A rule said no. The message is written for the person                   |
+| Anything else         | 500    | Logged by name and place only, and described to the client as a failure |
+
+Logs never contain goal text, notes, the setup code, cookies or passkey responses.
+
+## Access
+
+Face ID reaches a website through passkeys (WebAuthn). The iPhone keeps the private key and the server stores only the public key.
+
+**Setup happens once.** The owner enters `SETUP_CODE`, the phone creates a passkey, and the server creates the owner row and the passkey row in one transaction. From then on setup is refused, even with the right code. Another passkey can be added only from a signed-in session.
+
+**Each visit** the server issues a challenge, the phone signs it after Face ID, and the server verifies the signature and creates a session.
+
+The rules:
+
+- User verification is required, and it is checked on the server too. The phone may accept its passcode in place of Face ID. A website can't prevent that, so nothing in the code or the interface should claim otherwise.
+- A challenge is a row. It expires after five minutes, and verifying it deletes it, so a response can't be replayed.
+- A session is a random token in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie. The database stores only its hash.
+- A session ends a fixed time after unlocking: 15 minutes, 1 hour or 1 day. Locking deletes the row.
+- Removing a passkey ends the sessions it opened. The last passkey can't be removed.
+- Passkeys are bound to the site's domain. The expected origin comes from configuration, never from request headers. Changing the domain means setting up again.
+
+Losing every passkey is recovered from Netlify, not from the site, so there is no reset endpoint to attack. The steps are in the README.
+
+## Workflows
+
+Most work is a service inside one feature. Code belongs in `workflows/` when it **spans features** or when **no request is waiting for it**.
+
+A workflow is a plain function in `<name>.workflow.ts`. It calls feature services or ports, and a file in `functions/` triggers it. Only `functions/` knows that Netlify is the scheduler.
+
+| Workflow | Trigger | Does                                          |
+| -------- | ------- | --------------------------------------------- |
+| `sweep`  | Daily   | Deletes expired challenges and ended sessions |
+
+Three rules:
+
+- **Safe to run twice.** A schedule can fire again and a background function is retried after an error. Write each step so that repeating it changes nothing.
+- **Short, or in the background.** A scheduled function gets 30 seconds. Longer work needs a background function.
+- **Never the only guard.** `sweep` tidies up. An expired session is refused because of its date, whether or not `sweep` has run.
+
+There is no workflow engine: Restate needs a server that is always running, and functions aren't. If work appears that must resume halfway through, choose one then.
+
+Features never import workflows.
+
+## `shared/`
+
+`shared/` is code with no business meaning, and it never imports a feature. Each concern is its own module with a barrel. If a file here starts to know what a goal is, move it into `goals`.
+
+The session check looks like an exception. `shared/http` needs to ask "is this request signed in?", so it declares a `SessionGate` port, `access` implements it, and `di/register.ts` joins them.
+
+## Dependency injection
+
+Each port's token sits beside its interface. `di/register.ts` is the only file that connects tokens to real implementations, and `setupFakes()` from `testing/` connects the fakes.
+
+`#di` exports `InjectionToken`, `provide`, `inject` and `reset`. It leaves out `register`, which entry points import from `#di/register`: `register.ts` imports every feature and every feature imports `#di`, so exporting it there would be a circle.
+
+Inject inside functions, not at module level. An `inject()` that runs on import runs before anything is registered.
+
+## Imports
+
+There are no relative imports. Inside the server every import uses a `#` alias from `apps/server/package.json`, and another package is imported by name.
+
+| Alias                                                  | Resolves to                          |
+| ------------------------------------------------------ | ------------------------------------ |
+| `#features/<f>/domain` (also `http`, `db`, `adapters`) | That layer's `index.ts`              |
+| `#features/<f>/<layer>/<file>`                         | `src/features/<f>/<layer>/<file>.ts` |
+| `#shared/<x>`                                          | `src/shared/<x>/index.ts`            |
+| `#workflows/<file>`                                    | `src/workflows/<file>.ts`            |
+| `#functions/<file>`                                    | `src/functions/<file>.mts`           |
+| `#di`, `#testing`                                      | That folder's `index.ts`             |
+
+A folder with an `index.ts` is a layer, and the `index.ts` is its barrel. Files in the same layer import each other directly, never through their own barrel. Everyone else imports the barrel.
+
+One feature may read another only through `#features/<x>/domain`.
+
+When you add a layer, add its key to `package.json` `imports`. An exact key wins over the `#features/*` catch-all.
+
+## Enforcement
+
+`bun run lint` runs Biome. The rules are in `biome.json`, and each says how to fix what it finds. It fails on:
+
+- any relative import;
+- `domain/` importing any feature's `http/`, `db/` or `adapters/`, or Drizzle, Hono, Netlify or SimpleWebAuthn packages;
+- `http/` importing `db/` or `adapters/`, or either of those importing `http/`;
+- `shared/` importing `#features/**` or `#workflows/**`, and a feature importing `#workflows/**`.
+
+Importing past another layer's barrel, putting a rule in a service, and using `Bun.*` under `src/` are caught in review.
+
+| Test                   | Runs against                                                   |
+| ---------------------- | -------------------------------------------------------------- |
+| `*.entity.test.ts`     | Plain values                                                   |
+| `*.routes.test.ts`     | The real routes and services, on the fakes from `setupFakes()` |
+| `repositories.test.ts` | A throwaway local Postgres with the real migrations applied    |
+| `bun run test:e2e`     | The whole app in a browser, with a simulated passkey           |
+| `bun run test:bundle`  | The functions as Netlify bundles them, on Node                 |
+
+Run `test:bundle` after adding a package or an alias. Netlify leaves packages out of the bundle as they are, and Node can't run TypeScript from one, so `tsconfig.json` has a `paths` entry that makes `@voila/types` part of the bundle. Nothing else notices when that breaks.
+
+## Changing the schema
+
+1. Edit `shared/database/schema`.
+2. Run `bun run db:generate`, and commit the migration with the code that needs it.
+3. Netlify applies it during the deploy. A migration that fails stops the deploy.
+
+Never edit a migration that has been applied; write another. Never push a schema straight to the hosted database. To rename or drop a column, add the new one first and remove the old one in a later deploy, because the old code is still running while the migration applies.
+
+A deploy preview gets its own copy of the database, and that copy may contain real goals. Treat preview links as private.
+
+## Where does it go?
+
+| You are adding                                            | Put it in                                                                  |
+| --------------------------------------------------------- | -------------------------------------------------------------------------- |
+| A shape the client sends or receives                      | `packages/types`                                                           |
+| A shape only the server uses                              | `features/<f>/domain/<name>.schemas.ts`                                    |
+| A business rule                                           | A function on `<Name>Entity`, with a test                                  |
+| A route                                                   | A schema in `@voila/types`, then a route and a service function in `http/` |
+| Storage for a feature                                     | An interface, token and fake in `domain/`, and a repository in `db/`       |
+| A table or column                                         | `shared/database/schema`, then `bun run db:generate`                       |
+| A library or service outside the process                  | A port in `domain/` and a class in `adapters/`                             |
+| Scheduled, background or cross-feature work               | `workflows/<name>.workflow.ts`, triggered from `functions/`                |
+| An environment variable                                   | The schema in `shared/config`, and the README                              |
+| A utility with no business meaning that two features need | Its own module in `shared/`                                                |
+| A new ID                                                  | A branded schema in `packages/types/src/ids.ts`                            |
+
+If nothing fits, don't invent a new kind of file. Add the case here first.

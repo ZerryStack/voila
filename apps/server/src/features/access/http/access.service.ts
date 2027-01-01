@@ -1,0 +1,154 @@
+import type { AccessSettings, AccessStatus, Ceremony, LockAfter, NewPasskey, Passkey, PasskeyId } from "@voila/types";
+import { inject } from "#di";
+import {
+  AccessEntity,
+  accessRepoToken,
+  type ChallengePurpose,
+  passkeyVerifierToken,
+  type Session,
+  type StoredPasskey,
+} from "#features/access/domain";
+import { configToken } from "#shared/config";
+import { write } from "#shared/database";
+import { BusinessLogicError, clockToken, EntityNotFoundError, NotSignedInError } from "#shared/domain";
+
+/** A new session: the token goes to the browser, and only its hash is kept. */
+export interface Unlocked {
+  token: string;
+  endsAt: Date;
+}
+
+const DEFAULT_LOCK_AFTER: LockAfter = "1_hour";
+const ALREADY_SET_UP = "Voilà is already set up. Unlock it with your passkey.";
+const REFUSED = "That didn't work. Try again.";
+
+const now = (): Date => inject(clockToken).now();
+const repo = () => inject(accessRepoToken);
+
+const toPasskey = ({ id, label, createdAt, lastUsedAt }: StoredPasskey): Passkey => ({
+  id,
+  label,
+  createdAt: createdAt.toISOString(),
+  lastUsedAt: lastUsedAt?.toISOString() ?? null,
+});
+
+const newChallenge = async (purpose: ChallengePurpose): Promise<string> => {
+  const challenge = AccessEntity.newToken();
+  await write(() => repo().saveChallenge(challenge, purpose, AccessEntity.challengeExpiresAt(now())));
+  return challenge;
+};
+
+/** Spends the challenge before anything is checked, in its own write, so a refused answer can't be tried again. */
+const spendChallenge = async (answer: Ceremony, purpose: ChallengePurpose) => {
+  const claim = AccessEntity.readAnswer(answer);
+  const good = await write(() => repo().useChallenge(claim.challenge, purpose, now()));
+  if (!good) throw new BusinessLogicError("That took too long. Try again.");
+  return claim;
+};
+
+const openSession = async (passkeyId: PasskeyId, lockAfter: LockAfter): Promise<Unlocked> => {
+  const token = AccessEntity.newToken();
+  const unlockedAt = now();
+  const endsAt = AccessEntity.endsAt(unlockedAt, lockAfter);
+  await repo().createSession({ tokenHash: AccessEntity.hashToken(token), passkeyId, unlockedAt, endsAt });
+  return { token, endsAt };
+};
+
+const liveSession = async (token: string | undefined): Promise<Session | null> => {
+  if (!token) return null;
+  const session = await repo().findSession(AccessEntity.hashToken(token));
+  return session && AccessEntity.isLive(session, now()) ? session : null;
+};
+
+const requireSession = async (token: string | undefined): Promise<Session> => {
+  const session = await liveSession(token);
+  if (!session) throw new NotSignedInError();
+  return session;
+};
+
+const verifyNewPasskey = async (answer: Ceremony, purpose: ChallengePurpose) => {
+  const { challenge } = await spendChallenge(answer, purpose);
+  const credential = await inject(passkeyVerifierToken).finishCreate(answer, challenge);
+  if (!credential) throw new BusinessLogicError(REFUSED);
+  return credential;
+};
+
+export const AccessService = {
+  requireSession,
+
+  status: async (token: string | undefined): Promise<AccessStatus> => {
+    const session = await liveSession(token);
+    if (session) return { state: "signed_in", locksAt: session.endsAt.toISOString() };
+    return { state: (await repo().findOwner()) ? "locked" : "needs_setup", locksAt: null };
+  },
+
+  startSetup: async (code: string): Promise<Ceremony> => {
+    if (await repo().findOwner()) throw new BusinessLogicError(ALREADY_SET_UP);
+    AccessEntity.checkSetupCode(code, inject(configToken).setupCode);
+    return inject(passkeyVerifierToken).startCreate(await newChallenge("setup"), []);
+  },
+
+  /** The setup challenge is only given out for the right code, so answering it proves the code was known. */
+  finishSetup: async ({ label, response }: NewPasskey): Promise<Unlocked> => {
+    const credential = await verifyNewPasskey(response, "setup");
+    return write(async () => {
+      if (!(await repo().createOwner(DEFAULT_LOCK_AFTER, now()))) throw new BusinessLogicError(ALREADY_SET_UP);
+      const passkey = await repo().addPasskey(credential, label, now());
+      return openSession(passkey.id, DEFAULT_LOCK_AFTER);
+    });
+  },
+
+  startUnlock: async (): Promise<Ceremony> => inject(passkeyVerifierToken).startUse(await newChallenge("unlock")),
+
+  finishUnlock: async (answer: Ceremony): Promise<Unlocked> => {
+    const { credentialId, challenge } = await spendChallenge(answer, "unlock");
+    const passkey = await repo().findPasskey(credentialId);
+    const counter = passkey && (await inject(passkeyVerifierToken).finishUse(answer, challenge, passkey));
+    if (!passkey || counter === null) throw new BusinessLogicError(REFUSED);
+    return write(async () => {
+      const owner = await repo().findOwner();
+      if (!owner) throw new BusinessLogicError(REFUSED);
+      await repo().markUsed(passkey.id, counter, now());
+      return openSession(passkey.id, owner.lockAfter);
+    });
+  },
+
+  lock: async (token: string | undefined): Promise<void> => {
+    if (token) await write(() => repo().endSession(AccessEntity.hashToken(token)));
+  },
+
+  settings: async (): Promise<AccessSettings> => ({
+    lockAfter: (await repo().findOwner())?.lockAfter ?? DEFAULT_LOCK_AFTER,
+  }),
+
+  /** Applies to this visit as well, still counted from when it was unlocked. */
+  setLockAfter: async (token: string | undefined, lockAfter: LockAfter): Promise<{ endsAt: Date }> => {
+    const session = await requireSession(token);
+    const endsAt = AccessEntity.endsAt(session.unlockedAt, lockAfter);
+    await write(async () => {
+      await repo().setLockAfter(lockAfter);
+      await repo().setSessionEnd(session.tokenHash, endsAt);
+    });
+    return { endsAt };
+  },
+
+  listPasskeys: async (): Promise<Passkey[]> => (await repo().listPasskeys()).map(toPasskey),
+
+  startAddPasskey: async (): Promise<Ceremony> =>
+    inject(passkeyVerifierToken).startCreate(await newChallenge("add_passkey"), await repo().listPasskeys()),
+
+  finishAddPasskey: async ({ label, response }: NewPasskey): Promise<Passkey> => {
+    const credential = await verifyNewPasskey(response, "add_passkey");
+    return toPasskey(await write(() => repo().addPasskey(credential, label, now())));
+  },
+
+  removePasskey: (id: PasskeyId): Promise<void> =>
+    write(async () => {
+      await repo().findOwner(); // Locks the owner, so two removals can't both see "one other left".
+      const passkeys = await repo().listPasskeys();
+      if (!passkeys.some((passkey) => passkey.id === id))
+        throw new EntityNotFoundError("That passkey is already gone.");
+      AccessEntity.checkCanRemove(passkeys.length);
+      await repo().removePasskey(id);
+    }),
+} as const;

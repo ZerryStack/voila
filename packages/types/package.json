@@ -1,0 +1,21 @@
+{
+  "name": "@voila/types",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "imports": {
+    "#enums": "./src/enums.ts",
+    "#ids": "./src/ids.ts",
+    "#dates": "./src/dates.ts",
+    "#goals": "./src/goals.ts",
+    "#access": "./src/access.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

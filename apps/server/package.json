@@ -1,0 +1,48 @@
+{
+  "name": "@voila/server",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#di": "./src/di/index.ts",
+    "#di/*": "./src/di/*.ts",
+    "#shared/domain": "./src/shared/domain/index.ts",
+    "#shared/database": "./src/shared/database/index.ts",
+    "#shared/http": "./src/shared/http/index.ts",
+    "#shared/config": "./src/shared/config/index.ts",
+    "#shared/*": "./src/shared/*.ts",
+    "#features/access/domain": "./src/features/access/domain/index.ts",
+    "#features/access/http": "./src/features/access/http/index.ts",
+    "#features/access/db": "./src/features/access/db/index.ts",
+    "#features/access/adapters": "./src/features/access/adapters/index.ts",
+    "#features/goals/domain": "./src/features/goals/domain/index.ts",
+    "#features/goals/http": "./src/features/goals/http/index.ts",
+    "#features/goals/db": "./src/features/goals/db/index.ts",
+    "#features/*": "./src/features/*.ts",
+    "#workflows/*": "./src/workflows/*.ts",
+    "#testing": "./src/testing/index.ts",
+    "#testing/*": "./src/testing/*.ts",
+    "#functions/*": "./src/functions/*.mts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "dev": "bun --env-file=../../.env dev/serve.ts"
+  },
+  "dependencies": {
+    "@hono/zod-validator": "^0.9.4",
+    "@netlify/database": "^2.0.6",
+    "@netlify/functions": "^7.1.1",
+    "@simplewebauthn/server": "^14.2.1",
+    "@voila/types": "workspace:*",
+    "date-fns": "^4.4.0",
+    "drizzle-orm": "^1.0.0-beta.22",
+    "hono": "^5.0.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@netlify/database-dev": "^1.0.2",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^1.0.0-beta.22",
+    "pg": "^8.23.1"
+  }
+}

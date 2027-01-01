@@ -1,0 +1,367 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!netlify/database/migrations", "!**/*.svg", "!**/mockServiceWorker.js"]
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "linter": {
+    "rules": {
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": ["./**", "../**"],
+                "message": "Use a # alias, not a relative import."
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["**/apps/server/src/shared/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Use a # alias, not a relative import."
+                  },
+                  {
+                    "group": ["#features/**", "#workflows/**"],
+                    "message": "shared/ knows nothing about a feature. Declare a port here and implement it there."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/apps/server/src/features/*/domain/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Use a # alias, not a relative import."
+                  },
+                  {
+                    "group": [
+                      "#features/*/http",
+                      "#features/*/http/**",
+                      "#features/*/db",
+                      "#features/*/db/**",
+                      "#features/*/adapters",
+                      "#features/*/adapters/**"
+                    ],
+                    "message": "domain/ is pure. Ask for it through a port."
+                  },
+                  {
+                    "group": [
+                      "drizzle-orm",
+                      "drizzle-orm/**",
+                      "@netlify/**",
+                      "@simplewebauthn/**",
+                      "hono",
+                      "hono/**",
+                      "#shared/database",
+                      "#shared/http"
+                    ],
+                    "message": "domain/ does no I/O. Put it in db/, http/ or adapters/."
+                  },
+                  {
+                    "group": ["#workflows/**"],
+                    "message": "Features never import workflows."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/apps/server/src/features/*/http/**", "!**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Use a # alias, not a relative import."
+                  },
+                  {
+                    "group": ["#features/*/db", "#features/*/db/**", "#features/*/adapters", "#features/*/adapters/**"],
+                    "message": "Inject the port from domain/ instead."
+                  },
+                  {
+                    "group": ["#workflows/**"],
+                    "message": "Features never import workflows."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/apps/server/src/features/*/{db,adapters}/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Use a # alias, not a relative import."
+                  },
+                  {
+                    "group": ["#features/*/http", "#features/*/http/**"],
+                    "message": "Nothing behind a port knows about HTTP."
+                  },
+                  {
+                    "group": ["#workflows/**"],
+                    "message": "Features never import workflows."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/apps/client/src/shared/**", "!**/*.stories.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Use a # alias, not a relative import."
+                  },
+                  {
+                    "group": ["#features/**", "#app/**"],
+                    "message": "shared/ knows nothing about a feature."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/apps/client/src/features/*/domain/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Use a # alias, not a relative import."
+                  },
+                  {
+                    "group": [
+                      "react",
+                      "react-dom",
+                      "@tanstack/**",
+                      "wouter",
+                      "react-i18next",
+                      "@simplewebauthn/**",
+                      "#shared/api",
+                      "#shared/hooks",
+                      "#shared/toast",
+                      "#shared/ui",
+                      "#app/**"
+                    ],
+                    "message": "domain/ is pure TypeScript."
+                  },
+                  {
+                    "group": [
+                      "#features/*/data",
+                      "#features/*/data/**",
+                      "#features/*/application",
+                      "#features/*/application/**",
+                      "#features/*/ui",
+                      "#features/*/ui/**"
+                    ],
+                    "message": "domain/ may only read another feature's domain/."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/apps/client/src/features/*/data/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Use a # alias, not a relative import."
+                  },
+                  {
+                    "group": [
+                      "#features/*/application",
+                      "#features/*/application/**",
+                      "#features/*/ui",
+                      "#features/*/ui/**",
+                      "#shared/ui",
+                      "#app/**"
+                    ],
+                    "message": "data/ only reads and caches."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/apps/client/src/features/*/application/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Use a # alias, not a relative import."
+                  },
+                  {
+                    "group": ["#features/*/ui", "#features/*/ui/**", "react", "#shared/ui", "#app/**"],
+                    "message": "A command is a plain function, with no UI."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/apps/client/src/features/*/language/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Use a # alias, not a relative import."
+                  },
+                  {
+                    "group": [
+                      "react",
+                      "#shared/api",
+                      "#shared/ui",
+                      "#shared/toast",
+                      "#shared/hooks",
+                      "#app/**",
+                      "#features/*/data",
+                      "#features/*/data/**",
+                      "#features/*/application",
+                      "#features/*/application/**",
+                      "#features/*/ui",
+                      "#features/*/ui/**",
+                      "#features/*/domain",
+                      "#features/*/domain/**"
+                    ],
+                    "message": "language/ holds strings and nothing else."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/apps/client/src/features/*/ui/**", "!**/*.stories.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Use a # alias, not a relative import."
+                  },
+                  {
+                    "group": ["#app/**", "@simplewebauthn/**"],
+                    "message": "Features never import the app shell."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/src/styles/app.css"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noImportantStyles": "off"
+          }
+        }
+      }
+    }
+  ]
+}
