@@ -58,7 +58,7 @@ apps/server/
     testing/                  setupFakes, a test database, and the repository tests
 ```
 
-Migrations sit at the repository root because Netlify applies only what it finds in `netlify/database/migrations`.
+Migrations sit at the repository root because Netlify applies only what it finds in `netlify/database/migrations`. `@netlify/database` is listed in the root `package.json` as well as here for the same reason: Netlify looks there to decide whether to create a database at all.
 
 ## Features
 

@@ -15,6 +15,11 @@ const root = join(import.meta.dir, "..");
 const out = await mkdtemp(join(tmpdir(), "voila-functions-"));
 const database = new NetlifyDB({ logger: () => {} });
 
+// Netlify creates the database only when the package.json it builds from lists this. Without it a deploy succeeds, and
+// then every request fails.
+const { dependencies } = await Bun.file(join(root, "package.json")).json();
+assert.ok(dependencies["@netlify/database"], "@netlify/database must be a dependency of the root package.json");
+
 try {
   const NETLIFY_DB_URL = await database.start();
   await database.applyMigrations(join(root, "netlify/database/migrations"));

@@ -4,6 +4,9 @@
   "workspaces": {
     "": {
       "name": "voila",
+      "dependencies": {
+        "@netlify/database": "^2.0.6",
+      },
       "devDependencies": {
         "@biomejs/biome": "^2.6.12",
         "@netlify/database-dev": "^1.0.2",
