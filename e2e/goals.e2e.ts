@@ -18,7 +18,10 @@ test("a goal can be added, worked on and finished", async ({ page }) => {
   await page.getByLabel("Step 1", { exact: true }).fill("Swim 500 m");
   await page.getByRole("button", { name: "Save goal" }).click();
 
-  const saved = page.waitForResponse((response) => response.url().includes("/api/commands") && response.ok());
+  // The tick's own answer. The one for the new goal can still be on its way.
+  const saved = page.waitForResponse(
+    (response) => response.ok() && (response.request().postData() ?? "").includes("step.setDone"),
+  );
   await page.getByLabel("Swim 500 m").check();
   await saved;
   await page.reload();
