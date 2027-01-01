@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
+import { PhotoRules } from "@voila/domain";
 import { makeCommand, winCommand } from "@voila/domain/testing";
 import { addDays, subDays } from "date-fns";
-import { PhotoEntity } from "#features/goals/domain";
 import { GoalsService } from "#features/goals/http/goals.service";
 import { setupFakes } from "#testing";
 import { backUp } from "#workflows/backup.workflow";
@@ -11,7 +11,7 @@ const image = new Uint8Array([0xff, 0xd8, 0xff]).buffer;
 test("a removed photo lasts as long as a backup has it", async () => {
   const { clock, photos, backups } = setupFakes();
   const win = winCommand();
-  const photo = { id: PhotoEntity.newId(clock.now()), width: 4, height: 3 };
+  const photo = { id: PhotoRules.newId(clock.now()), width: 4, height: 3 };
   await GoalsService.add(win);
   await GoalsService.storePhoto(photo.id, image);
   await GoalsService.addPhoto(makeCommand("photo.add", win.goalId, { photo }));
@@ -32,7 +32,7 @@ test("a removed photo lasts as long as a backup has it", async () => {
 
 test("a photo that has only just arrived is left alone", async () => {
   const { clock, photos } = setupFakes();
-  await photos.put(PhotoEntity.newId(clock.now()), image);
-  await photos.put(PhotoEntity.newId(subDays(clock.now(), 2)), image);
+  await photos.put(PhotoRules.newId(clock.now()), image);
+  await photos.put(PhotoRules.newId(subDays(clock.now(), 2)), image);
   expect((await backUp()).photosRemoved).toBe(1);
 });

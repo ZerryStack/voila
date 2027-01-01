@@ -1,15 +1,12 @@
+import { type ReminderDay, ReminderRules } from "@voila/domain";
 import { type Goal, LocalDate, type PushMessage } from "@voila/types";
-import { differenceInCalendarDays, parseISO } from "date-fns";
 
-/** How many days before its target a goal gets a mention. 0 is the day itself. */
-const MENTIONED = [7, 1, 0];
-
-const WHEN: Record<number, string> = { 7: "a week to go", 1: "due tomorrow", 0: "due today" };
+const WHEN: Record<ReminderDay, string> = { 7: "a week to go", 1: "due tomorrow", 0: "due today" };
 
 export const ReminderEntity = {
   WELCOME: {
     title: "Reminders are on",
-    body: "You'll hear from Voilà a week before a target date, the day before, and on the day.",
+    body: "You'll hear from Voilà when a target date is close.",
     url: "/settings",
   } satisfies PushMessage,
 
@@ -21,9 +18,8 @@ export const ReminderEntity = {
   message: (goals: readonly Goal[], today: LocalDate): PushMessage | null => {
     const due = goals
       .flatMap((goal) => {
-        if (goal.finishedOn || goal.someday || !goal.targetOn) return [];
-        const days = differenceInCalendarDays(parseISO(goal.targetOn), parseISO(today));
-        return MENTIONED.includes(days) ? [{ goal, days }] : [];
+        const days = ReminderRules.due(goal, today);
+        return days === null ? [] : [{ goal, days }];
       })
       .sort((a, b) => a.days - b.days);
     const [first] = due;

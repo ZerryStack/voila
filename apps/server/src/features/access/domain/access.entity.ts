@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import type { Ceremony, LockAfter } from "@voila/types";
-import { addDays, addHours, addMinutes, isBefore } from "date-fns";
+import type { Ceremony } from "@voila/types";
+import { addMinutes, isBefore } from "date-fns";
 import { AnswerSchema, ClientDataSchema, type Session } from "#features/access/domain/access.schemas";
 import { BusinessLogicError } from "#shared/domain";
 
@@ -18,18 +18,6 @@ export const AccessEntity = {
   newToken: (): string => randomBytes(32).toString("base64url"),
 
   hashToken: (token: string): string => hash(token).toString("hex"),
-
-  /** Counted from the unlock, so using the app never keeps it open. */
-  endsAt: (unlockedAt: Date, lockAfter: LockAfter): Date => {
-    switch (lockAfter) {
-      case "15_minutes":
-        return addMinutes(unlockedAt, 15);
-      case "1_hour":
-        return addHours(unlockedAt, 1);
-      case "1_day":
-        return addDays(unlockedAt, 1);
-    }
-  },
 
   isLive: (session: Pick<Session, "endsAt">, now: Date): boolean => isBefore(now, session.endsAt),
 

@@ -1,3 +1,4 @@
+import { BackupRules } from "@voila/domain";
 import { type Backup, BackupSchema, type Goal, type LocalDate, type PhotoId, PhotoIdSchema } from "@voila/types";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
@@ -48,10 +49,6 @@ export const BackupFile = {
   },
 
   /** The photos worth sending: the ones on goals that aren't here. */
-  photosToSend: (backup: Backup, here: readonly Goal[]): PhotoId[] => {
-    const known = new Set(here.map(({ createdAt }) => createdAt));
-    return backup.goals
-      .filter(({ createdAt }) => !known.has(createdAt))
-      .flatMap(({ photos }) => photos.map(({ id }) => id));
-  },
+  photosToSend: (backup: Backup, here: readonly Goal[]): PhotoId[] =>
+    BackupRules.missing(backup, here).flatMap(({ photos }) => photos.map(({ id }) => id)),
 } as const;

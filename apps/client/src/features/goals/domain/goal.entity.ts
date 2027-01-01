@@ -1,11 +1,9 @@
-import type { Counter, Goal, LocalDate, Step } from "@voila/types";
+import { type FinishedGoal, GoalStatus } from "@voila/domain";
+import type { Counter, Goal, Step } from "@voila/types";
 import { Day } from "#shared/lib";
 
-/** A goal that is finished, so its date is there. */
-export type FinishedGoal = Goal & { finishedOn: LocalDate };
-
 export const GoalEntity = {
-  isFinished: (goal: Goal): goal is FinishedGoal => goal.finishedOn !== null,
+  isFinished: GoalStatus.isFinished,
 
   stepsDone: (goal: Pick<Goal, "steps">): number => goal.steps.filter((step) => step.done).length,
 
@@ -23,16 +21,14 @@ export const GoalEntity = {
   /** The soonest target first, then goals with no target. */
   inProgress: (goals: readonly Goal[]): Goal[] =>
     goals
-      .filter((goal) => !GoalEntity.isFinished(goal) && !goal.someday)
+      .filter(GoalStatus.isInProgress)
       .sort(
         (a, b) => (a.targetOn ?? "9999").localeCompare(b.targetOn ?? "9999") || a.createdAt.localeCompare(b.createdAt),
       ),
 
   /** Ideas for later, the newest first. */
   someday: (goals: readonly Goal[]): Goal[] =>
-    goals
-      .filter((goal) => !GoalEntity.isFinished(goal) && goal.someday)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    goals.filter(GoalStatus.isSomeday).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
 
   /** How far along it is: by its count if it has one, or else by its steps. Null when there is nothing to go by. */
   progress: (goal: Pick<Goal, "counter" | "steps">): Counter | null =>
