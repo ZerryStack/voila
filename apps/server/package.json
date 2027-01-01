@@ -26,7 +26,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "dev": "bun --env-file=../../.env dev/serve.ts"
+    "dev": "bun --env-file=../../.env dev/serve.ts",
+    "test:db": "bun test ./src/testing/repositories.db.ts"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.4",
@@ -41,8 +42,12 @@
   },
   "devDependencies": {
     "@netlify/database-dev": "^1.0.2",
+    "@testcontainers/postgresql": "^12.2.4",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "1.0.0-beta.22",
     "pg": "^8.23.1"
+  },
+  "exports": {
+    "./testing/postgres": "./src/testing/postgres.ts"
   }
 }

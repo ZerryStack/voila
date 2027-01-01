@@ -19,20 +19,25 @@
     "db:generate": "bun run --cwd apps/server db:generate",
     "dev:api": "bun run --cwd apps/server dev",
     "dev:web": "bun run --cwd apps/client dev",
-    "test:e2e": "bun e2e/run.ts",
-    "test:bundle": "bun e2e/bundle.ts"
+    "test:e2e": "playwright test",
+    "test:bundle": "bun e2e/bundle.ts",
+    "test:db": "bun run --cwd apps/server test:db"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
     "@netlify/database-dev": "^1.0.2",
     "@netlify/zip-it-and-ship-it": "^16.9.2",
+    "@playwright/test": "1.66.1",
     "@types/bun": "^1.5.0",
     "@types/pg": "^8.23.1",
+    "@voila/server": "workspace:*",
     "pg": "8.23.1",
-    "playwright": "^1.66.1",
     "typescript": "^7.1.2"
   },
   "dependencies": {
     "@netlify/database": "^2.0.6"
+  },
+  "imports": {
+    "#e2e/*": "./e2e/*.ts"
   }
 }

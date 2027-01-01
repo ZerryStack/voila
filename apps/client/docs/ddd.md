@@ -200,7 +200,7 @@ When you add a feature, add its keys to `package.json` `imports`. The `ui/*` key
 - `application/` importing any feature's `ui/`;
 - the client importing `@voila/server`.
 
-Domain tests run under `bun test` with no browser. End-to-end tests run the real client and server with a simulated passkey, and cover what must never break: setup works once, a stranger sees only the lock, a goal can be added and finished, and locking hides everything.
+Domain tests run under `bun test` with no browser. End-to-end tests (`e2e/*.e2e.ts`) use Playwright in GitHub Actions. They run the built client and the real server with a simulated passkey, and cover what must never break: setup works once, a stranger sees only the lock, a goal can be added and finished, and locking hides everything.
 
 ## Storybook
 

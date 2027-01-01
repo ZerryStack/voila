@@ -1,1 +1,1 @@
-export { ORIGIN, SETUP_CODE, setupFakes, startTestDatabase } from "#testing/harness";
+export { ORIGIN, SETUP_CODE, setupFakes } from "#testing/harness";

@@ -241,13 +241,17 @@ When you add a layer, add its key to `package.json` `imports`. An exact key wins
 
 Importing past another layer's barrel, putting a rule in a service, and using `Bun.*` under `src/` are caught in review.
 
-| Test                   | Runs against                                                   |
-| ---------------------- | -------------------------------------------------------------- |
-| `*.entity.test.ts`     | Plain values                                                   |
-| `*.routes.test.ts`     | The real routes and services, on the fakes from `setupFakes()` |
-| `repositories.test.ts` | A throwaway local Postgres with the real migrations applied    |
-| `bun run test:e2e`     | The whole app in a browser, with a simulated passkey           |
-| `bun run test:bundle`  | The functions as Netlify bundles them, on Node                 |
+| Test                                     | Runs against                                                   |
+| ---------------------------------------- | -------------------------------------------------------------- |
+| `*.entity.test.ts`                       | Plain values                                                   |
+| `*.routes.test.ts`                       | The real routes and services, on the fakes from `setupFakes()` |
+| `bun run test:db` (`repositories.db.ts`) | Postgres in Docker with the real migrations applied            |
+| `bun run test:e2e`                       | The built app in a browser, on Postgres in Docker              |
+| `bun run test:bundle`                    | The functions as Netlify bundles them, on Node                 |
+
+The two that need Docker run in GitHub Actions. They aren't named `*.test.ts`, because `bun test` would pick them up and Netlify's build runs `bun test` without Docker. Both get their database from `startPostgres()` in `testing/postgres.ts`.
+
+When a rule depends on a lock or a unique key, add a test under "two requests at once" in `repositories.db.ts`. It has to fail when you take the lock away.
 
 Run `test:bundle` after adding a package or an alias. Netlify leaves packages out of the bundle as they are, and Node can't run TypeScript from one, so `tsconfig.json` has a `paths` entry that makes `@voila/types` part of the bundle. Nothing else notices when that breaks.
 

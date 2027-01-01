@@ -1,21 +1,44 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { type Goal, LocalDate } from "@voila/types";
 import { addHours } from "date-fns";
+import { drizzle } from "drizzle-orm/node-postgres";
+import pg from "pg";
+import { provide, reset } from "#di";
 import { DrizzleAccessRepository } from "#features/access/db";
+import { accessRepoToken } from "#features/access/domain";
+import { AccessService } from "#features/access/http/access.service";
 import { DrizzleGoalRepository } from "#features/goals/db";
-import { type GoalDraft, GoalEntity } from "#features/goals/domain";
-import { write } from "#shared/database";
-import { startTestDatabase } from "#testing";
+import { type GoalDraft, GoalEntity, goalRepoToken } from "#features/goals/domain";
+import { GoalsService } from "#features/goals/http/goals.service";
+import { type Database, databaseToken, write } from "#shared/database";
+import { clockToken, FakeClock } from "#shared/domain";
+import { startPostgres } from "#testing/postgres";
 
 const now = new Date("2027-01-01T12:00:00Z");
 const goals = new DrizzleGoalRepository();
 const access = new DrizzleAccessRepository();
-let server: Awaited<ReturnType<typeof startTestDatabase>>;
+let postgres: Awaited<ReturnType<typeof startPostgres>>;
+let pool: pg.Pool;
 
 beforeAll(async () => {
-  server = await startTestDatabase();
+  postgres = await startPostgres(new URL("../../../../netlify/database/migrations", import.meta.url).pathname);
+  // Several connections, so that two writes at once really are at once.
+  pool = new pg.Pool({ connectionString: postgres.url, max: 8 });
+  reset();
+  provide(clockToken, () => new FakeClock(now));
+  provide(databaseToken, () => drizzle({ client: pool }) as unknown as Database);
+  provide(goalRepoToken, () => goals);
+  provide(accessRepoToken, () => access);
+}, 180_000);
+
+afterAll(async () => {
+  await pool?.end();
+  await postgres?.stop();
+}, 60_000);
+
+beforeEach(async () => {
+  await pool.query("TRUNCATE owner, passkeys, challenges, sessions, goals, goal_steps RESTART IDENTITY CASCADE");
 });
-afterAll(() => server.stop());
 
 const draft: GoalDraft = GoalEntity.create(
   { title: "Spanish A1", area: "learning", why: "Dinner", targetOn: LocalDate("2027-06-02"), steps: ["One", "Two"] },
@@ -83,4 +106,31 @@ test("removing a passkey ends its sessions, and sweep clears what is over", asyn
   expect(await access.sweep(now)).toEqual({ challenges: 1, sessions: 1 });
   await access.removePasskey(passkey.id);
   expect(await access.findSession("live")).toBeNull();
+});
+
+describe("two requests at once", () => {
+  const credential = (id: string) => ({ credentialId: id, publicKey: "k", counter: 0, transports: [] });
+
+  test("only one of two setups becomes the owner", async () => {
+    const both = await Promise.all([1, 2].map(() => write(() => access.createOwner("1_hour", now))));
+    expect(both.sort()).toEqual([false, true]);
+  });
+
+  test("ticking two steps keeps both ticks", async () => {
+    const steps = ["One", "Two", "Three", "Four", "Five", "Six"];
+    const goal = await write(() =>
+      goals.insert({ ...draft, steps: steps.map((text) => ({ id: null, text, done: false })) }),
+    );
+    await Promise.all(goal.steps.map((step) => GoalsService.setStep(goal.id, step.id, true)));
+    expect((await goals.find(goal.id))?.steps.every((step) => step.done)).toBe(true);
+  });
+
+  test("removing both passkeys leaves one", async () => {
+    await write(() => access.createOwner("1_hour", now));
+    const phone = await write(() => access.addPasskey(credential("phone"), "iPhone", now));
+    const backup = await write(() => access.addPasskey(credential("backup"), "Backup", now));
+    const results = await Promise.allSettled([phone, backup].map(({ id }) => AccessService.removePasskey(id)));
+    expect(results.map(({ status }) => status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(await access.listPasskeys()).toHaveLength(1);
+  });
 });
