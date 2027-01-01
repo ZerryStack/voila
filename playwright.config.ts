@@ -7,7 +7,7 @@ import { API_PORT, BUILT, ORIGIN, WEB_PORT } from "#e2e/environment";
  */
 export default defineConfig({
   testDir: "e2e",
-  // Not *.spec.ts or *.test.ts: `bun test` runs those, and Netlify's build runs `bun test`.
+  // Not *.spec.ts or *.test.ts, which `bun test` would try to run.
   testMatch: "**/*.e2e.ts",
   // Everyone shares one app with one owner, so tests take turns.
   workers: 1,

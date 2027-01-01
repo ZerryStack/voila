@@ -27,7 +27,7 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "dev": "bun --env-file=../../.env dev/serve.ts",
-    "test:db": "bun test ./src/testing/repositories.db.ts"
+    "test": "bun test"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.4",

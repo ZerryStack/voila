@@ -1,0 +1,3 @@
+[test]
+# Starts Postgres in Docker before the first server test, and stops it after the last.
+preload = ["./src/testing/setup.ts"]

@@ -11,7 +11,7 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "bun run --filter '*' typecheck",
-    "test": "bun test",
+    "test": "bun run --filter '*' test",
     "dev": "bun run --parallel dev:api dev:web",
     "build": "bun run --cwd apps/client build",
     "storybook": "bun run --cwd apps/client storybook",
@@ -20,8 +20,7 @@
     "dev:api": "bun run --cwd apps/server dev",
     "dev:web": "bun run --cwd apps/client dev",
     "test:e2e": "playwright test",
-    "test:bundle": "bun e2e/bundle.ts",
-    "test:db": "bun run --cwd apps/server test:db"
+    "test:bundle": "bun e2e/bundle.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",

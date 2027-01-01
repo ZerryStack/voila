@@ -22,18 +22,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run typecheck
-      - run: bun run test
+      - run: bun run test # Server tests start Postgres in Docker.
       - run: bun run test:bundle
-
-  # The runner has Docker, so these get a full Postgres of their own. Netlify's builds don't, and never run them.
-  database:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install --frozen-lockfile
-      - run: bun run test:db
 
   browser:
     runs-on: ubuntu-latest

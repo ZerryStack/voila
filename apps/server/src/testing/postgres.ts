@@ -4,7 +4,7 @@ import pg from "pg";
 
 /**
  * A full Postgres server in Docker, with the real migrations applied. Ask it where it is: the host and port are
- * Docker's to choose. Only GitHub Actions runs the tests that need this, because Netlify's builds have no Docker.
+ * Docker's to choose. Server and browser tests use it, and run in GitHub Actions, because Netlify's builds have no Docker.
  */
 export const startPostgres = async (migrations: string) => {
   const container = await new PostgreSqlContainer("postgres:17-alpine").start();
