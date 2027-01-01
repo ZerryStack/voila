@@ -1,6 +1,6 @@
 import type { Goal, LocalDate } from "@voila/types";
 import { differenceInCalendarDays, parseISO } from "date-fns";
-import { GoalStatus } from "#goal-status";
+import { GoalStatus } from "#goal.status";
 
 /** How many days before its target a goal gets a mention. 0 is the day itself. */
 const DAYS_BEFORE = [7, 1, 0] as const;

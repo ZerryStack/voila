@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { EntryId, FileId, type Goal, type GoalCommand, LocalDate, StepId } from "@voila/types";
-import { GoalRules } from "#goal-rules";
+import { GoalRules } from "#goal.rules";
 import { createCommand, makeCommand, winCommand } from "#testing";
 
 const now = new Date("2027-01-01T18:00:00Z");

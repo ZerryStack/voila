@@ -8,7 +8,7 @@ import {
   type SavedGoal,
 } from "@voila/types";
 import { addDays } from "date-fns";
-import { RuleError } from "#rule-error";
+import { RuleError } from "#rule.error";
 
 const ENTRY_LIMIT = 500;
 const STEP_LIMIT = 50;
