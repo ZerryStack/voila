@@ -28,23 +28,26 @@ const server = Bun.serve({
   port: 0,
   fetch: async (request) => {
     const file = Bun.file(join(built, new URL(request.url).pathname));
-    return (await file.exists()) ? new Response(file) : new Response("Not found", { status: 404 });
+    const exists = await file.exists();
+    return exists ? new Response(file) : new Response("Not found", { status: 404 });
   },
 });
 
 const index = (await Bun.file(join(built, "index.json")).json()) as {
   entries: Record<string, { id: string; type: string }>;
 };
-const ids = Object.values(index.entries).flatMap(({ id, type }) =>
-  type === "story" && id.includes(values.filter) ? id : [],
-);
+const ids = Object.values(index.entries)
+  .filter(({ id, type }) => type === "story" && id.includes(values.filter))
+  .map(({ id }) => id);
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 const broken: string[] = [];
 
 /** Takes the picture, and returns what was wrong with the story. */
 const capture = async (id: string): Promise<string[]> => {
   const failures: string[] = [];
-  const size = id.endsWith("desktop") ? SIZES.desktop : id.endsWith("tablet") ? SIZES.tablet : SIZES.phone;
+  const onDesktop = id.endsWith("desktop");
+  const onTablet = id.endsWith("tablet");
+  const size = onDesktop ? SIZES.desktop : onTablet ? SIZES.tablet : SIZES.phone;
   const page = await browser.newPage({ viewport: size, deviceScaleFactor: 1, reducedMotion: "reduce" });
   page.on("pageerror", (error) => failures.push(`${id}: ${error.message}`));
   // Storybook says how a story ended on its channel, play function included. Listen from before it starts.
@@ -69,7 +72,8 @@ const capture = async (id: string): Promise<string[]> => {
     .catch(() => "never finished");
   // A play function that throws still ends in "success", so the exception is what counts.
   const thrown = await page.evaluate(() => (window as unknown as Record<string, unknown>).storyError);
-  if (ended !== "success" || thrown) failures.push(`${id}: ${String(thrown ?? ended).slice(0, 400)}`);
+  const failed = ended !== "success" || thrown;
+  if (failed) failures.push(`${id}: ${String(thrown ?? ended).slice(0, 400)}`);
   await page.waitForFunction(() => document.fonts.status === "loaded");
   await page.waitForTimeout(300);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -84,7 +88,9 @@ await Promise.all(
   Array.from({ length: 4 }, async () => {
     for (let id = queue.shift(); id; id = queue.shift()) {
       // Once more on a fresh page: a busy machine can be too slow once, and a broken story is broken twice.
-      if ((await capture(id)).length > 0) broken.push(...(await capture(id)));
+      const problems = await capture(id);
+      const isSuspect = problems.length > 0;
+      if (isSuspect) broken.push(...(await capture(id)));
     }
   }),
 );

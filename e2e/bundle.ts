@@ -29,8 +29,10 @@ let databasePort = 0;
 const gateway = Bun.serve<{ socket?: Awaited<ReturnType<typeof Bun.connect>>; waiting: Uint8Array[] }>({
   port: 0,
   fetch: async (request, server) => {
-    if (new URL(request.url).pathname === "/socket") {
-      return server.upgrade(request, { data: { waiting: [] } }) ? undefined : new Response(null, { status: 400 });
+    const wantsSocket = new URL(request.url).pathname === "/socket";
+    if (wantsSocket) {
+      const upgraded = server.upgrade(request, { data: { waiting: [] } });
+      return upgraded ? undefined : new Response(null, { status: 400 });
     }
     const { query, params } = (await request.json()) as { query: string; params: unknown[] };
     const client = new pg.Client({ host: "localhost", port: databasePort, user: "postgres", database: "postgres" });

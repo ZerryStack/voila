@@ -9,7 +9,8 @@ export const saveFile = (file: File): void => {
 
 /** Opens the share sheet where there is one, so a picture can go to Photos. Saves the file anywhere else. */
 export const shareFile = async (file: File): Promise<void> => {
-  if (!navigator.canShare?.({ files: [file] })) return saveFile(file);
+  const canShare = navigator.canShare?.({ files: [file] }) ?? false;
+  if (!canShare) return saveFile(file);
   await navigator.share({ files: [file] }).catch((error: DOMException) => {
     if (error.name !== "AbortError") throw error; // Closing the sheet isn't a failure.
   });

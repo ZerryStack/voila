@@ -10,7 +10,8 @@ export class DrizzleCommandLog implements CommandLog {
       .values({ id, type, receivedAt: now })
       .onConflictDoNothing()
       .returning({ id: commands.id });
-    if (claimed.length > 0) return null;
+    const isNew = claimed.length > 0;
+    if (isNew) return null;
     const [row] = await currentDb().select().from(commands).where(eq(commands.id, id));
     if (!row) throw new Error("A claimed command is missing.");
     return row.rejectedCode

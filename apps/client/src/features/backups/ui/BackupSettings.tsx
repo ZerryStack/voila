@@ -23,6 +23,8 @@ export const BackupSettings = () => {
     setBusy(null);
   };
 
+  const canShowMore = days !== undefined && days.length > FEW && !all;
+
   return (
     <>
       <section>
@@ -70,7 +72,7 @@ export const BackupSettings = () => {
             </li>
           ))}
         </ul>
-        {days && days.length > FEW && !all && (
+        {canShowMore && (
           <Button kind="quiet" onClick={() => setAll(true)}>
             {t("more", { count: days.length })}
           </Button>

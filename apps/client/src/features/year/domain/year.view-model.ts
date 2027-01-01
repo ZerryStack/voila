@@ -1,5 +1,5 @@
-import type { Area, Goal, LocalDate, Photo } from "@voila/types";
-import { AreaInfo, type FinishedGoal, GoalEntity } from "#features/goals/domain";
+import type { Area, FinishedGoal, Goal, LocalDate, Photo } from "@voila/types";
+import { AreaInfo, GoalEntity } from "#features/goals/domain";
 import { Day } from "#shared/lib";
 
 export interface YearReview {
@@ -42,7 +42,11 @@ export const YearView = {
   /** The year to look back on, from December until the middle of January. Null the rest of the time. */
   toLookBackOn: (goals: readonly Goal[], today: LocalDate): number | null => {
     const [month, day] = [Number(today.slice(5, 7)), Number(today.slice(8))];
-    const year = month === 12 ? Day.year(today) : month === 1 && day <= 15 ? Day.year(today) - 1 : null;
-    return year !== null && GoalEntity.finishedIn(goals, year).length > 0 ? year : null;
+    const isEnding = month === 12;
+    const justEnded = month === 1 && day <= 15;
+    if (!isEnding && !justEnded) return null;
+    const year = isEnding ? Day.year(today) : Day.year(today) - 1;
+    const hasGoals = GoalEntity.finishedIn(goals, year).length > 0;
+    return hasGoals ? year : null;
   },
 } as const;

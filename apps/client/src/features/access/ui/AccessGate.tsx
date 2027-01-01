@@ -23,7 +23,8 @@ export const AccessGate = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (!status) return;
     const check = () => {
-      if (AccessEntity.locksIn(status, Clock.now()) === 0) void AccessCommands.lock();
+      const timeIsUp = AccessEntity.locksIn(status, Clock.now()) === 0;
+      if (timeIsUp) void AccessCommands.lock();
     };
     const wait = AccessEntity.locksIn(status, Clock.now());
     const timer = wait === null ? undefined : setTimeout(check, wait);

@@ -21,7 +21,8 @@ export class WebPushSender implements PushSender {
       return "sent";
     } catch (error) {
       const status = error instanceof WebPushError ? error.statusCode : 0;
-      if (status === 404 || status === 410) return "gone";
+      const stoppedListening = status === 404 || status === 410;
+      if (stoppedListening) return "gone";
       console.error(`A notification was not sent: ${status || (error as Error).name}`);
       return "failed";
     }

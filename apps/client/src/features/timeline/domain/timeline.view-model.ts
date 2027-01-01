@@ -1,5 +1,5 @@
-import type { Area, Goal } from "@voila/types";
-import { AreaInfo, type FinishedGoal, GoalEntity } from "#features/goals/domain";
+import type { Area, FinishedGoal, Goal } from "@voila/types";
+import { AreaInfo, GoalEntity } from "#features/goals/domain";
 import { Day } from "#shared/lib";
 
 export interface TimelineYear {
@@ -25,10 +25,11 @@ export const TimelineView = {
   build: (goals: readonly Goal[], { search = "", area = null, year = null }: TimelineFilter = {}): TimelineYear[] => {
     const wanted = plain(search).split(/\s+/).filter(Boolean);
     const found = GoalEntity.finished(goals).filter((goal) => {
-      if (area !== null && goal.area !== area) return false;
-      if (year !== null && Day.year(goal.finishedOn) !== year) return false;
       const text = words(goal);
-      return wanted.every((word) => text.includes(word));
+      const inArea = area === null || goal.area === area;
+      const inYear = year === null || Day.year(goal.finishedOn) === year;
+      const hasEveryWord = wanted.every((word) => text.includes(word));
+      return inArea && inYear && hasEveryWord;
     });
     return [...Map.groupBy(found, (goal) => Day.year(goal.finishedOn))].map(([inYear, its]) => ({
       year: inYear,

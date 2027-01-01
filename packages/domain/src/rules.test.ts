@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { BackupSchema, FileIdSchema, type Goal, type LockAfter } from "@voila/types";
+import { BackupSchema, FileIdSchema, type Goal, LocalDate, type LockAfter } from "@voila/types";
 import { AccessRules } from "#access.rules";
 import { BackupRules } from "#backup.rules";
 import { FileRules } from "#file.rules";
@@ -41,4 +41,15 @@ test("a file is known by how it starts, not by what it is called", () => {
   expect(FileRules.typeOf(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
   expect(FileRules.typeOf(new TextEncoder().encode("<svg onload=alert(1)>"))).toBeNull();
   expect(FileRules.typeOf(new Uint8Array())).toBeNull();
+});
+
+test.each([
+  [{}, "isInProgress"],
+  [{ someday: true }, "isSomeday"],
+  [{ finishedOn: LocalDate("2027-01-01") }, "isFinished"],
+  [{ finishedOn: LocalDate("2027-01-01"), someday: true }, "isFinished"],
+] as const)("a goal with %o is one thing only", (over, expected) => {
+  const goal = make(over);
+  const all = ["isInProgress", "isSomeday", "isFinished"] as const;
+  expect(all.filter((status) => GoalRules[status](goal))).toEqual([expected]);
 });

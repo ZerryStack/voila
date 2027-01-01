@@ -41,6 +41,9 @@ const { default: api } = await import("#functions/api");
 
 Bun.serve({
   port,
-  fetch: (request) => (/^\/api\/access(\/|$)/.test(new URL(request.url).pathname) ? access(request) : api(request)),
+  fetch: (request) => {
+    const isPublic = /^\/api\/access(\/|$)/.test(new URL(request.url).pathname);
+    return isPublic ? access(request) : api(request);
+  },
 });
 console.log(`API on http://localhost:${port}`);

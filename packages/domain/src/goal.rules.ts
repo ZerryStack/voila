@@ -1,5 +1,6 @@
 import {
   type FileId,
+  type FinishedGoal,
   type Goal,
   type GoalCommand,
   type GoalCommandOf,
@@ -15,7 +16,9 @@ const STEP_LIMIT = 50;
 
 /** The latest day it can be anywhere on Earth. Neither side knows for sure what time the other thinks it is. */
 const checkDay = (day: LocalDate, now: Date): void => {
-  if (day > LocalDate(addDays(now, 1).toISOString().slice(0, 10))) {
+  const latest = LocalDate(addDays(now, 1).toISOString().slice(0, 10));
+  const isInTheFuture = day > latest;
+  if (isInTheFuture) {
     throw new RuleError("That day hasn't happened yet. Pick today or earlier.");
   }
 };
@@ -62,7 +65,8 @@ const edit = (goal: Goal, { changes, steps }: GoalCommandOf<"goal.edit">): Goal 
     .filter(({ id }) => !steps.removed.includes(id))
     .map((step) => ({ ...step, text: names.get(step.id) ?? step.text }));
   const all = [...kept, ...steps.added.map(({ id, text }) => ({ id, text, done: false }))];
-  if (all.length > STEP_LIMIT) throw new RuleError(`Keep it to ${STEP_LIMIT} steps.`);
+  const tooMany = all.length > STEP_LIMIT;
+  if (tooMany) throw new RuleError(`Keep it to ${STEP_LIMIT} steps.`);
   return {
     ...goal,
     ...rest,
@@ -85,25 +89,30 @@ const change = (
     case "goal.reopen":
       // The note stays, in case it was finished by mistake.
       return { ...goal, finishedOn: null };
-    case "goal.setSomeday":
+    case "goal.setSomeday": {
       // Its target date stays too, and counts again once the goal is started.
-      if (goal.finishedOn) throw new RuleError("That goal is already done.");
+      const isFinished = GoalRules.isFinished(goal);
+      if (isFinished) throw new RuleError("That goal is already done.");
       return { ...goal, someday: command.someday };
+    }
     case "goal.count":
       // Going past the target is fine: 13 of 12 books is still good news.
       if (!goal.counter) throw new RuleError("That goal isn't counted.");
       return { ...goal, counter: { ...goal.counter, done: Math.max(0, goal.counter.done + command.by) } };
     case "goal.delete":
       return null;
-    case "step.setDone":
-      if (!goal.steps.some(({ id }) => id === command.stepId)) throw new RuleError("That step is gone.", "not_found");
+    case "step.setDone": {
+      const exists = goal.steps.some(({ id }) => id === command.stepId);
+      if (!exists) throw new RuleError("That step is gone.", "not_found");
       return {
         ...goal,
         steps: goal.steps.map((step) => (step.id === command.stepId ? { ...step, done: command.done } : step)),
       };
+    }
     case "entry.add": {
       checkDay(command.writtenOn, now);
-      if (goal.entries.length >= ENTRY_LIMIT) {
+      const isFull = goal.entries.length >= ENTRY_LIMIT;
+      if (isFull) {
         throw new RuleError(`That's ${ENTRY_LIMIT} notes, the most one goal can have.`);
       }
       const entry = { id: command.entryId, writtenOn: command.writtenOn, text: command.text };
@@ -113,12 +122,14 @@ const change = (
     }
     case "entry.remove":
       return { ...goal, entries: goal.entries.filter(({ id }) => id !== command.entryId) };
-    case "photo.add":
-      if (goal.photos.length >= PHOTO_LIMIT) {
+    case "photo.add": {
+      const isFull = goal.photos.length >= PHOTO_LIMIT;
+      if (isFull) {
         throw new RuleError(`A goal can have ${PHOTO_LIMIT} photos. Remove one first.`);
       }
       // An ID starts with the time, so this is the order they were added in.
-      return { ...goal, photos: [...goal.photos, command.photo].sort((a, b) => (a.id < b.id ? -1 : 1)) };
+      return { ...goal, photos: [...goal.photos, command.photo].sort((a, b) => a.id.localeCompare(b.id)) };
+    }
     case "photo.remove":
       return { ...goal, photos: goal.photos.filter(({ id }) => id !== command.photoId) };
   }
@@ -129,13 +140,19 @@ const change = (
  * They can only disagree when the server knows something the device didn't.
  */
 export const GoalRules = {
+  /** A goal is exactly one of these three. */
+  isFinished: (goal: Goal): goal is FinishedGoal => goal.finishedOn !== null,
+  isInProgress: (goal: Goal): boolean => !GoalRules.isFinished(goal) && !goal.someday,
+  isSomeday: (goal: Goal): boolean => !GoalRules.isFinished(goal) && goal.someday,
+
   apply: (goal: Goal | null, command: GoalCommand, now: Date): Goal | null => {
     if (command.type === "goal.create" || command.type === "goal.logWin") {
       if (goal) throw new RuleError("That goal is already here.");
       return command.type === "goal.create" ? create(command, now) : logWin(command, now);
     }
     // Deleting twice is still deleted.
-    if (!goal && command.type === "goal.delete") return null;
+    const alreadyDeleted = goal === null && command.type === "goal.delete";
+    if (alreadyDeleted) return null;
     if (!goal) throw new RuleError("That goal is gone.", "not_found");
     return change(goal, command, now);
   },

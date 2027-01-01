@@ -27,13 +27,15 @@ export const GoalsService = {
   /** Deleting wins: a goal can't come back because a device was slow to mention it. */
   add: (command: GoalCommand): Promise<void> =>
     write(async () => {
-      if (await goalRepo().wasDeleted(command.goalId)) throw new BusinessLogicError("That goal was deleted.");
+      const wasDeleted = await goalRepo().wasDeleted(command.goalId);
+      if (wasDeleted) throw new BusinessLogicError("That goal was deleted.");
       await save(command);
     }),
 
   addPhoto: (command: GoalCommand & { type: "photo.add" }): Promise<void> =>
     write(async () => {
-      if (!(await fileStore().has(command.photo.id))) {
+      const arrived = await fileStore().has(command.photo.id);
+      if (!arrived) {
         throw new BusinessLogicError("That photo never arrived. Add it again.");
       }
       await save(command);

@@ -19,6 +19,8 @@ export const YearReview = ({ goals, year, thisYear }: Props) => {
   const t = useT(strings);
   const [saving, setSaving] = useState(false);
   const { total, areas, remembered, photos, previous, next } = YearView.build(goals, year, thisYear);
+  const hasOtherYears = previous !== null || next !== null;
+
   return (
     <main className="flex flex-1 flex-col bg-lichen px-6 pt-12 pb-10">
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-8">
@@ -82,7 +84,7 @@ export const YearReview = ({ goals, year, thisYear }: Props) => {
           </Button>
         )}
         {saving && <YearCardDialog goals={goals} year={year} total={total} onClose={() => setSaving(false)} />}
-        {(previous !== null || next !== null) && (
+        {hasOtherYears && (
           <nav aria-label={t("years")} className="mt-auto flex justify-between font-bold font-display text-2xl">
             {[previous, next].map((other, index) =>
               other === null ? (

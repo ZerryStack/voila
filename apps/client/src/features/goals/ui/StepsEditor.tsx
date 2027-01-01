@@ -10,6 +10,9 @@ export interface StepDraft {
   text: string;
 }
 
+/** Just added, and waiting for its text. */
+const isBlank = (step: StepDraft): boolean => step.id === null && step.text === "";
+
 export const newStep = (): StepDraft => ({ key: crypto.randomUUID(), id: null, text: "" });
 
 export const StepsEditor = ({ steps, onChange }: { steps: StepDraft[]; onChange: (steps: StepDraft[]) => void }) => {
@@ -23,7 +26,7 @@ export const StepsEditor = ({ steps, onChange }: { steps: StepDraft[]; onChange:
             aria-label={t("form.step", { number: index + 1 })}
             value={step.text}
             maxLength={200}
-            autoFocus={step.id === null && step.text === ""}
+            autoFocus={isBlank(step)}
             onChange={(event) =>
               onChange(steps.map((other) => (other.key === step.key ? { ...other, text: event.target.value } : other)))
             }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { InstantSchema, LocalDateSchema } from "#dates";
+import { InstantSchema, type LocalDate, LocalDateSchema } from "#dates";
 import { AreaSchema } from "#enums";
 import { EntryIdSchema, FileIdSchema, GoalIdSchema, StepIdSchema } from "#ids";
 
@@ -44,6 +44,9 @@ export const GoalSchema = z.object({
   createdAt: InstantSchema,
 });
 export type Goal = z.infer<typeof GoalSchema>;
+
+/** A goal that is finished, so its date is there. */
+export type FinishedGoal = Goal & { finishedOn: LocalDate };
 
 /** What is different since a version. Sent to a device that already has everything up to then. */
 export const GoalChangesSchema = z.object({

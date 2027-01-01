@@ -72,10 +72,18 @@ export class FakeAccessRepository implements AccessRepository {
   }
   async sweep(now: Date): Promise<{ challenges: number; sessions: number }> {
     const removed = { challenges: 0, sessions: 0 };
-    for (const [key, { expiresAt }] of this.challenges)
-      if (expiresAt <= now && this.challenges.delete(key)) removed.challenges += 1;
-    for (const [key, { endsAt }] of this.sessions)
-      if (endsAt <= now && this.sessions.delete(key)) removed.sessions += 1;
+    for (const [key, { expiresAt }] of this.challenges) {
+      const expired = expiresAt <= now;
+      if (!expired) continue;
+      this.challenges.delete(key);
+      removed.challenges += 1;
+    }
+    for (const [key, { endsAt }] of this.sessions) {
+      const ended = endsAt <= now;
+      if (!ended) continue;
+      this.sessions.delete(key);
+      removed.sessions += 1;
+    }
     return removed;
   }
 }

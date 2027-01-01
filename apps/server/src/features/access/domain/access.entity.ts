@@ -9,8 +9,8 @@ const hash = (value: string): Buffer => createHash("sha256").update(value).diges
 export const AccessEntity = {
   /** Compares hashes, so the time it takes says nothing about how much of the code was right. */
   checkSetupCode: (given: string, expected: string): void => {
-    if (!timingSafeEqual(hash(given.trim()), hash(expected)))
-      throw new BusinessLogicError("That setup code isn't right.");
+    const isRight = timingSafeEqual(hash(given.trim()), hash(expected));
+    if (!isRight) throw new BusinessLogicError("That setup code isn't right.");
   },
 
   challengeExpiresAt: (now: Date): Date => addMinutes(now, 5),
@@ -33,7 +33,7 @@ export const AccessEntity = {
   },
 
   checkCanRemove: (passkeyCount: number): void => {
-    if (passkeyCount <= 1)
-      throw new BusinessLogicError("This is your only passkey. Add another one before removing it.");
+    const isLast = passkeyCount <= 1;
+    if (isLast) throw new BusinessLogicError("This is your only passkey. Add another one before removing it.");
   },
 } as const;

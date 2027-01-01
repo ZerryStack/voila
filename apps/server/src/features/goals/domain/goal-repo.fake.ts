@@ -31,7 +31,8 @@ export class FakeGoalRepository implements GoalRepository {
   }
 
   async remove(id: GoalId, now: Date): Promise<void> {
-    if (this.rows.delete(id)) this.deleted.set(id, { version: ++this.version, at: now });
+    const wasHere = this.rows.delete(id);
+    if (wasHere) this.deleted.set(id, { version: ++this.version, at: now });
   }
 
   async eraseDeleted(before: Date): Promise<number> {

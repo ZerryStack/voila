@@ -107,7 +107,8 @@ export const Vault = {
     try {
       const saved = current ?? (await (await files()).get("open", "now")) ?? null;
       if (!saved) return null;
-      if (saved.locksAt <= Clock.now().getTime()) {
+      const timeIsUp = saved.locksAt <= Clock.now().getTime();
+      if (timeIsUp) {
         await Vault.close();
         return null;
       }
@@ -130,7 +131,10 @@ export const Vault = {
 
   close: async (): Promise<void> => {
     current = null;
-    for (const name of memory.keys()) if (!UNSENT.test(name)) memory.delete(name);
+    for (const name of memory.keys()) {
+      const isUnsent = UNSENT.test(name);
+      if (!isUnsent) memory.delete(name);
+    }
     try {
       await (await files()).delete("open", "now");
     } catch {

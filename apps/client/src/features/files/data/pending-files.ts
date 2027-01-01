@@ -41,7 +41,8 @@ export const PendingFiles = {
     for (const name of await Vault.names(PREFIX)) {
       const id = FileId(name.slice(PREFIX.length));
       const bytes = await PendingFiles.read(id);
-      if (bytes && !addresses.has(id)) show(id, blob(bytes));
+      const isNew = bytes !== null && !addresses.has(id);
+      if (isNew) show(id, blob(bytes));
     }
   },
 } as const;

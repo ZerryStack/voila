@@ -15,7 +15,8 @@ export function provide<ProviderInstance>(
   injectionToken: InjectionToken<ProviderInstance>,
   factory: () => ProviderInstance,
 ): void {
-  if (registeredProviders.has(injectionToken.id)) {
+  const isRegistered = registeredProviders.has(injectionToken.id);
+  if (isRegistered) {
     throw new Error(`DI: token "${injectionToken.desc}" is already registered. Call reset() before re-registering.`);
   }
   registeredProviders.set(injectionToken.id, [factory, UNRESOLVED]);
@@ -24,7 +25,8 @@ export function provide<ProviderInstance>(
 type Provided<T> = T extends InjectionToken<infer ProviderInstance> ? ProviderInstance : never;
 
 export function inject<T extends InjectionToken<unknown>>(instanceToken: T): Provided<T> {
-  if (!registeredProviders.has(instanceToken.id)) {
+  const isRegistered = registeredProviders.has(instanceToken.id);
+  if (!isRegistered) {
     throw new Error(`No provider registered for token: "${instanceToken.desc}"`);
   }
 

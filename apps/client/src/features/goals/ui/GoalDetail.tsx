@@ -1,4 +1,4 @@
-import { BackupRules } from "@voila/domain";
+import { BackupRules, GoalRules } from "@voila/domain";
 import type { Goal } from "@voila/types";
 import { useState } from "react";
 import { Link } from "wouter";
@@ -16,7 +16,15 @@ export const GoalDetail = ({ goal, onRemoved }: { goal: Goal; onRemoved: () => v
   const t = useT(strings);
   const [asking, setAsking] = useState(false);
   const area = AreaInfo.label(goal.area);
-  const finished = GoalEntity.isFinished(goal);
+  const finished = GoalRules.isFinished(goal);
+  const hasPhotos = goal.photos.length > 0;
+  const inProgress = !finished && !goal.someday;
+  const counter = finished ? null : goal.counter;
+  const showNote = finished && goal.note !== "";
+  const photosComeFirst = finished || hasPhotos;
+  const photosComeLast = inProgress && !hasPhotos;
+  const showEntries = !goal.someday || goal.entries.length > 0;
+  const finishingIsSecondary = finished || goal.someday;
   const when = finished
     ? t("goal.finished", { area, day: Day.long(goal.finishedOn) })
     : goal.someday
@@ -27,7 +35,8 @@ export const GoalDetail = ({ goal, onRemoved }: { goal: Goal; onRemoved: () => v
 
   const remove = async () => {
     setAsking(false);
-    if (await GoalCommands.remove(goal.id)) onRemoved();
+    const removed = await GoalCommands.remove(goal.id);
+    if (removed) onRemoved();
   };
 
   return (
@@ -42,7 +51,7 @@ export const GoalDetail = ({ goal, onRemoved }: { goal: Goal; onRemoved: () => v
         </div>
       </header>
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-7 px-6 pt-7 pb-10">
-        {finished && goal.note && (
+        {showNote && (
           <section className="flex flex-col gap-2">
             <h2 className="font-semibold text-lg">{t("goal.note")}</h2>
             <p className="whitespace-pre-line text-pretty break-words font-display font-medium text-2xl leading-snug">
@@ -50,14 +59,14 @@ export const GoalDetail = ({ goal, onRemoved }: { goal: Goal; onRemoved: () => v
             </p>
           </section>
         )}
-        {goal.counter && !finished && (
+        {counter && (
           <CounterControl
-            counter={goal.counter}
+            counter={counter}
             color={AreaInfo.color(goal.area)}
             onCount={(by) => void GoalCommands.count(goal.id, by)}
           />
         )}
-        {(finished || goal.photos.length > 0) && <PhotoGallery goal={goal} />}
+        {photosComeFirst && <PhotoGallery goal={goal} />}
         {goal.steps.length > 0 && (
           <section>
             <h2 className="mb-1 font-semibold text-lg">
@@ -88,20 +97,20 @@ export const GoalDetail = ({ goal, onRemoved }: { goal: Goal; onRemoved: () => v
             </p>
           </section>
         )}
-        {(!goal.someday || goal.entries.length > 0) && <EntryLog goal={goal} />}
-        {!finished && !goal.someday && goal.photos.length === 0 && <PhotoGallery goal={goal} />}
+        {showEntries && <EntryLog goal={goal} />}
+        {photosComeLast && <PhotoGallery goal={goal} />}
         <div className="mt-auto flex flex-col gap-3 pt-2">
           {goal.someday && (
             <Button onClick={() => void GoalCommands.setSomeday(goal.id, false)}>{t("goal.start")}</Button>
           )}
-          <ButtonLink href={`/goals/${goal.id}/finish`} kind={finished || goal.someday ? "outline" : "primary"}>
+          <ButtonLink href={`/goals/${goal.id}/finish`} kind={finishingIsSecondary ? "outline" : "primary"}>
             {finished ? t("goal.editFinish") : t("goal.markDone")}
           </ButtonLink>
           <div className="flex flex-wrap items-center justify-between gap-x-6">
             <ButtonLink href={`/goals/${goal.id}/edit`} kind="quiet">
               {t("goal.edit")}
             </ButtonLink>
-            {!finished && !goal.someday && (
+            {inProgress && (
               <Button kind="quiet" onClick={() => void GoalCommands.setSomeday(goal.id, true)}>
                 {t("goal.setAside")}
               </Button>

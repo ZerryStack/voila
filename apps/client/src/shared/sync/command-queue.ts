@@ -120,7 +120,10 @@ const batchFrom = async (first: Command): Promise<Command[]> => {
   const at = queued.findIndex(({ id }) => id === first.id);
   const batch = [first];
   for (const command of at < 0 ? [] : queued.slice(at + 1)) {
-    if (batch.length === BATCH || targetOf(command).ahead?.(command)) break;
+    const isFull = batch.length === BATCH;
+    const needsAhead = Boolean(targetOf(command).ahead?.(command));
+    const ends = isFull || needsAhead;
+    if (ends) break;
     batch.push(command);
   }
   return batch;

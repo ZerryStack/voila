@@ -17,14 +17,17 @@ const base = (): Hono => {
 
   app.use(async (c, next) => {
     await next();
-    if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
+    const routeDecided = c.res.headers.has("Cache-Control");
+    if (!routeDecided) c.header("Cache-Control", "no-store");
     c.header("X-Content-Type-Options", "nosniff");
   });
 
   // A browser always sends Origin with a request that changes something, so another site can't act as the owner.
   app.use(async (c, next) => {
     const reads = c.req.method === "GET" || c.req.method === "HEAD";
-    if (!reads && c.req.header("Origin") !== config().origin) {
+    const fromThisSite = c.req.header("Origin") === config().origin;
+    const allowed = reads || fromThisSite;
+    if (!allowed) {
       return c.json<ApiError>({ code: "wrong_origin", message: "Open Voilà at its main address and try again." }, 403);
     }
     return next();
@@ -36,7 +39,8 @@ const base = (): Hono => {
     if (error instanceof DomainError) {
       return c.json<ApiError>({ code: error.code, message: error.message }, error.status);
     }
-    if (error instanceof HTTPException && error.status < 500) {
+    const unreadable = error instanceof HTTPException && error.status < 500;
+    if (unreadable) {
       return c.json<ApiError>({ code: "invalid_input", message: "That request couldn't be read." }, 400);
     }
     // Only the name and where it happened: a database error's message can quote a goal.

@@ -31,7 +31,8 @@ export const browserDevice: PushDevice = {
 
   subscribe: async (publicKey) => {
     // First, while the tap still counts: Safari ignores a question that comes later.
-    if ((await Notification.requestPermission()) !== "granted") return null;
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") return null;
     await navigator.serviceWorker.register("/sw.js");
     const worker = await navigator.serviceWorker.ready;
     const subscription = await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });

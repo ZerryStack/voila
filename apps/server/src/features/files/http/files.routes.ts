@@ -12,7 +12,8 @@ export const filesRoutes = new Hono()
   .get("/:id", oneFile, async (c) => {
     const { id } = c.req.valid("param");
     const headers = { ETag: `"${id}"`, "Cache-Control": "private, no-cache" };
-    if (c.req.header("If-None-Match")?.includes(headers.ETag)) return c.body(null, 304, headers);
+    const alreadyHasIt = c.req.header("If-None-Match")?.includes(headers.ETag);
+    if (alreadyHasIt) return c.body(null, 304, headers);
     const { bytes, type } = await FilesService.open(id);
     return c.body(bytes, 200, { ...headers, "Content-Type": type });
   })

@@ -27,6 +27,8 @@ export const EntryLog = ({ goal }: { goal: Goal }) => {
     setDay(Day.today());
   };
 
+  const canShowMore = goal.entries.length > FEW && !all;
+
   return (
     <section className="flex flex-col gap-3">
       <h2 className="font-semibold text-lg">{t("entries.title")}</h2>
@@ -87,7 +89,7 @@ export const EntryLog = ({ goal }: { goal: Goal }) => {
             ))}
         </ol>
       )}
-      {goal.entries.length > FEW && !all && (
+      {canShowMore && (
         <Button kind="quiet" className="self-start" onClick={() => setAll(true)}>
           {t("entries.more", { count: goal.entries.length })}
         </Button>

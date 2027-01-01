@@ -1,15 +1,16 @@
-import { type ReminderDay, ReminderRules } from "@voila/domain";
+import { GoalRules, type ReminderDay, ReminderRules } from "@voila/domain";
 import { type Goal, LocalDate, type PushMessage } from "@voila/types";
 import { differenceInCalendarDays, parseISO } from "date-fns";
-import { GoalEntity } from "#features/goals/domain";
 
 const WHEN: Record<ReminderDay, string> = { 7: "a week to go", 1: "due tomorrow", 0: "due today" };
 
 export const ReminderEntity = {
   /** How close a goal is to its target, if that is worth a mention today. */
   due: (goal: Goal, today: LocalDate): ReminderDay | null => {
-    if (!GoalEntity.isInProgress(goal) || !goal.targetOn) return null;
-    const left = differenceInCalendarDays(parseISO(goal.targetOn), parseISO(today));
+    const { targetOn } = goal;
+    const hasDeadline = GoalRules.isInProgress(goal) && targetOn !== null;
+    if (!hasDeadline) return null;
+    const left = differenceInCalendarDays(parseISO(targetOn), parseISO(today));
     return ReminderRules.DAYS_BEFORE.find((days) => days === left) ?? null;
   },
 
@@ -33,8 +34,8 @@ export const ReminderEntity = {
       .sort((a, b) => a.days - b.days);
     const [first] = due;
     if (!first) return null;
-    if (due.length === 1)
-      return { title: first.goal.title, body: capital(WHEN[first.days]), url: `/goals/${first.goal.id}` };
+    const onlyOne = due.length === 1;
+    if (onlyOne) return { title: first.goal.title, body: capital(WHEN[first.days]), url: `/goals/${first.goal.id}` };
     return {
       title: `${due.length} goals are coming up`,
       body: due.map(({ goal, days }) => `${goal.title}: ${WHEN[days]}`).join("\n"),

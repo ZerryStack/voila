@@ -106,7 +106,7 @@ Entities are pure: they don't inject repositories or read the clock. A service l
 
 The rules about goals are in `GoalRules`, in `@voila/domain`, because the client runs them as well. `GoalRules.apply(goal, command, now)` is the whole of it: what a goal looks like after a command, or a `RuleError` that says why not.
 
-`@voila/domain` is for a rule that both sides need, and only then: how long a visit lasts, which goals a backup would bring back, file IDs and kinds, and when reminders go out. A rule that one side needs stays in that side's `domain/`.
+`@voila/domain` is for a rule that both sides need, and only then: how long a visit lasts, which goals a backup would bring back, what makes a goal finished, in progress or someday, file IDs and kinds, and when reminders go out. A rule that one side needs stays in that side's `domain/`.
 
 Rules worth knowing, because they are easy to break by accident:
 
@@ -282,6 +282,7 @@ When you add a layer, add its key to `package.json` `imports`. An exact key wins
 `bun run lint` runs Biome. The rules are in `biome.json`, and each says how to fix what it finds. It fails on:
 
 - any relative import;
+- an `if`, `while` or `? :` whose condition calls something or combines several checks. Give it a name first: `const isRight = timingSafeEqual(…); if (!isRight) …`. The rule is in `lint/name-conditions.grit`;
 - `domain/` importing any feature's `http/`, `db/` or `adapters/`, or Drizzle, Hono, Netlify or SimpleWebAuthn packages;
 - `http/` importing `db/` or `adapters/`, or either of those importing `http/`;
 - `shared/` importing `#features/**` or `#workflows/**`, and a feature importing `#workflows/**`.

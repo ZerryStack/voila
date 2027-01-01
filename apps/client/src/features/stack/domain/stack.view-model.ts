@@ -1,5 +1,5 @@
-import type { Goal } from "@voila/types";
-import { type FinishedGoal, GoalEntity } from "#features/goals/domain";
+import type { FinishedGoal, Goal } from "@voila/types";
+import { GoalEntity } from "#features/goals/domain";
 
 export interface PlacedStone {
   goal: FinishedGoal;

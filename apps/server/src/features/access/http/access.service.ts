@@ -60,7 +60,8 @@ const openSession = async (passkeyId: PasskeyId, lockAfter: LockAfter): Promise<
 const liveSession = async (token: string | undefined): Promise<Session | null> => {
   if (!token) return null;
   const session = await accessRepo().findSession(AccessEntity.hashToken(token));
-  return session && AccessEntity.isLive(session, clock().now()) ? session : null;
+  const isLive = session !== null && AccessEntity.isLive(session, clock().now());
+  return isLive ? session : null;
 };
 
 const requireSession = async (token: string | undefined): Promise<Session> => {
@@ -82,11 +83,13 @@ export const AccessService = {
   status: async (token: string | undefined): Promise<AccessStatus> => {
     const session = await liveSession(token);
     if (session) return { state: "signed_in", locksAt: session.endsAt.toISOString() };
-    return { state: (await accessRepo().findOwner()) ? "locked" : "needs_setup", locksAt: null };
+    const owner = await accessRepo().findOwner();
+    return { state: owner ? "locked" : "needs_setup", locksAt: null };
   },
 
   startSetup: async (code: string): Promise<Ceremony> => {
-    if (await accessRepo().findOwner()) throw new BusinessLogicError(ALREADY_SET_UP);
+    const owner = await accessRepo().findOwner();
+    if (owner) throw new BusinessLogicError(ALREADY_SET_UP);
     AccessEntity.checkSetupCode(code, config().setupCode);
     return passkeyVerifier().startCreate(await newChallenge("setup"), []);
   },
@@ -95,8 +98,8 @@ export const AccessService = {
   finishSetup: async ({ label, response }: NewPasskey): Promise<Unlocked> => {
     const credential = await verifyNewPasskey(response, "setup");
     return write(async () => {
-      if (!(await accessRepo().createOwner(DEFAULT_LOCK_AFTER, clock().now())))
-        throw new BusinessLogicError(ALREADY_SET_UP);
+      const isFirst = await accessRepo().createOwner(DEFAULT_LOCK_AFTER, clock().now());
+      if (!isFirst) throw new BusinessLogicError(ALREADY_SET_UP);
       const passkey = await accessRepo().addPasskey(credential, label, clock().now());
       return openSession(passkey.id, DEFAULT_LOCK_AFTER);
     });
@@ -108,7 +111,8 @@ export const AccessService = {
     const { credentialId, challenge } = await spendChallenge(answer, "unlock");
     const passkey = await accessRepo().findPasskey(credentialId);
     const counter = passkey && (await passkeyVerifier().finishUse(answer, challenge, passkey));
-    if (!passkey || counter === null) throw new BusinessLogicError(REFUSED);
+    const verified = passkey !== null && counter !== null;
+    if (!verified) throw new BusinessLogicError(REFUSED);
     return write(async () => {
       const owner = await accessRepo().findOwner();
       if (!owner) throw new BusinessLogicError(REFUSED);
@@ -150,8 +154,8 @@ export const AccessService = {
     write(async () => {
       await accessRepo().findOwner(); // Locks the owner, so two removals can't both see "one other left".
       const passkeys = await accessRepo().listPasskeys();
-      if (!passkeys.some((passkey) => passkey.id === id))
-        throw new EntityNotFoundError("That passkey is already gone.");
+      const exists = passkeys.some((passkey) => passkey.id === id);
+      if (!exists) throw new EntityNotFoundError("That passkey is already gone.");
       AccessEntity.checkCanRemove(passkeys.length);
       await accessRepo().removePasskey(id);
     }),

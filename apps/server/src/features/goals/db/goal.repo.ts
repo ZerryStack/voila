@@ -86,14 +86,16 @@ export class DrizzleGoalRepository implements GoalRepository {
     // Entries and photos are added and removed, never changed.
     const keptEntries = goal.entries.map(({ id }) => id);
     await db.delete(goalEntries).where(and(eq(goalEntries.goalId, goalId), notInArray(goalEntries.id, keptEntries)));
-    if (goal.entries.length > 0) {
+    const hasEntries = goal.entries.length > 0;
+    if (hasEntries) {
       const entries = goal.entries.map((entry, position) => ({ ...entry, goalId, position }));
       await db.insert(goalEntries).values(entries).onConflictDoNothing();
     }
 
     const keptPhotos = goal.photos.map(({ id }) => id);
     await db.delete(goalPhotos).where(and(eq(goalPhotos.goalId, goalId), notInArray(goalPhotos.id, keptPhotos)));
-    if (goal.photos.length > 0) {
+    const hasPhotos = goal.photos.length > 0;
+    if (hasPhotos) {
       const photos = goal.photos.map(({ id, width, height }) => ({ id, goalId, width, height }));
       // A goal brought back from a backup takes its photos over from the deleted one.
       await db.insert(goalPhotos).values(photos).onConflictDoUpdate({ target: goalPhotos.id, set: { goalId } });
