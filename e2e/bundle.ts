@@ -10,10 +10,54 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NetlifyDB } from "@netlify/database-dev";
 import { zipFunctions } from "@netlify/zip-it-and-ship-it";
+import pg from "pg";
 
 const root = join(import.meta.dir, "..");
 const out = await mkdtemp(join(tmpdir(), "voila-functions-"));
 const database = new NetlifyDB({ logger: () => {} });
+let databasePort = 0;
+
+/**
+ * In production the functions reach Postgres through Netlify's gateway: single queries over HTTP, and transactions over
+ * a WebSocket. That is different code from the plain connection every other test uses, so this stands in for it.
+ */
+const gateway = Bun.serve<{ socket?: Awaited<ReturnType<typeof Bun.connect>>; waiting: Uint8Array[] }>({
+  port: 0,
+  fetch: async (request, server) => {
+    if (new URL(request.url).pathname === "/socket") {
+      return server.upgrade(request, { data: { waiting: [] } }) ? undefined : new Response(null, { status: 400 });
+    }
+    const { query, params } = (await request.json()) as { query: string; params: unknown[] };
+    const client = new pg.Client({ host: "localhost", port: databasePort, user: "postgres", database: "postgres" });
+    await client.connect();
+    try {
+      const asText = { getTypeParser: () => (value: unknown) => value };
+      const result = await client.query({ text: query, values: params, rowMode: "array", types: asText as never });
+      const { command, rowCount, fields, rows } = result;
+      return Response.json({ command, rowCount, fields, rows, rowAsArray: true });
+    } catch (error) {
+      return Response.json({ message: (error as Error).message }, { status: 400 });
+    } finally {
+      await client.end();
+    }
+  },
+  websocket: {
+    open: async (ws) => {
+      ws.data.socket = await Bun.connect({
+        hostname: "localhost",
+        port: databasePort,
+        socket: { data: (_socket, data) => void ws.sendBinary(data), close: () => ws.close() },
+      });
+      for (const message of ws.data.waiting) ws.data.socket.write(message);
+    },
+    message: (ws, message) => {
+      const bytes = typeof message === "string" ? new TextEncoder().encode(message) : new Uint8Array(message);
+      if (ws.data.socket) ws.data.socket.write(bytes);
+      else ws.data.waiting.push(bytes);
+    },
+    close: (ws) => void ws.data.socket?.end(),
+  },
+});
 
 // Netlify creates the database only when the package.json it builds from lists this. Without it a deploy succeeds, and
 // then every request fails.
@@ -30,17 +74,33 @@ try {
   });
   assert.deepEqual(functions.map(({ name }) => name).sort(), ["access", "api", "sweep"]);
 
+  const local = new URL(NETLIFY_DB_URL);
+  databasePort = Number(local.port);
+  const SETUP_CODE = "a-code-for-the-bundle-test";
   const env = {
     PATH: process.env.PATH ?? "",
-    SETUP_CODE: "a-code-for-the-bundle-test",
-    URL: "https://voila.example",
-    NETLIFY_DB_URL,
-    NETLIFY_DB_DRIVER: "server",
+    SETUP_CODE,
+    SITE_ORIGIN: "https://voila.example",
+    NETLIFY_DB_URL: `postgres://postgres:postgres@localhost:${local.port}${local.pathname}`,
   };
-  const call = async (name: string, path: string) => {
+  const call = async (name: string, path: string, json?: unknown) => {
     const file = join(out, name, "apps/server/src/functions", `${name}.mjs`);
-    const script = `const { default: run } = await import(${JSON.stringify(file)});
-      const response = await run(new Request("https://voila.example${path}"));
+    const [driver] = await Array.fromAsync(
+      new Bun.Glob("node_modules/**/@neondatabase/serverless/index.mjs").scan({ cwd: join(out, name), dot: true }),
+    );
+    assert.ok(driver, `${name} has no database driver in its bundle`);
+    const init = json === undefined ? {} : { method: "POST", body: JSON.stringify(json) };
+    const headers = { Origin: "https://voila.example", "Content-Type": "application/json" };
+    const script = `
+      const { neonConfig } = await import(${JSON.stringify(join(out, name, driver))});
+      neonConfig.fetchEndpoint = () => "http://localhost:${gateway.port}/sql";
+      neonConfig.wsProxy = () => "localhost:${gateway.port}/socket";
+      neonConfig.useSecureWebSocket = false;
+      neonConfig.pipelineTLS = false;
+      neonConfig.pipelineConnect = false;
+      const { default: run } = await import(${JSON.stringify(file)});
+      const request = new Request("https://voila.example${path}", ${JSON.stringify({ ...init, headers })});
+      const response = await run(request);
       console.log("RESULT" + JSON.stringify([response?.status ?? null, await response?.json()]));
       process.exit(0);`;
     const output = await Bun.$`node --input-type=module -e ${script}`.env(env).text();
@@ -48,10 +108,15 @@ try {
   };
 
   assert.deepEqual(await call("access", "/api/access"), [200, { state: "needs_setup", locksAt: null }]);
+  // Saves a challenge, so this one goes through a transaction.
+  const [status, options] = await call("access", "/api/access/setup/start", { code: SETUP_CODE });
+  assert.equal(status, 200);
+  assert.ok(options.challenge);
   assert.equal((await call("api", "/api/goals"))[0], 401);
   assert.equal((await call("sweep", "/"))[0], null);
   console.log("✓ the bundled functions run on Node, against the database");
 } finally {
+  await gateway.stop(true);
   await database.stop();
   await rm(out, { recursive: true, force: true });
 }

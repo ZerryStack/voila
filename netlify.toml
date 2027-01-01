@@ -3,8 +3,13 @@
 [build]
   # The whole monorepo. Without this, Netlify guesses apps/client and then finds neither the API nor the migrations.
   base = "/"
-  command = "bun run typecheck && bun test && bun run build"
+  # --frozen-lockfile stops a deploy that would run versions nobody tested.
+  command = "bun install --frozen-lockfile && bun run typecheck && bun test && bun run build"
   publish = "apps/client/dist"
+
+[build.environment]
+  # An older Bun can't read bun.lock. It ignores the file and installs whatever is newest. Keep in step with package.json.
+  BUN_VERSION = "1.4.5"
 
 [functions]
   directory = "apps/server/src/functions"
