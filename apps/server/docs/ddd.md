@@ -241,13 +241,19 @@ When you add a layer, add its key to `package.json` `imports`. An exact key wins
 
 Importing past another layer's barrel, putting a rule in a service, and using `Bun.*` under `src/` are caught in review.
 
-| Test                   | Runs against                                                   |
-| ---------------------- | -------------------------------------------------------------- |
-| `*.entity.test.ts`     | Plain values                                                   |
-| `*.routes.test.ts`     | The real routes and services, on the fakes from `setupFakes()` |
-| `repositories.test.ts` | A throwaway local Postgres with the real migrations applied    |
-| `bun run test:e2e`     | The whole app in a browser, with a simulated passkey           |
-| `bun run test:bundle`  | The functions as Netlify bundles them, on Node                 |
+| Test                                  | Runs against                                                   |
+| ------------------------------------- | -------------------------------------------------------------- |
+| `*.entity.test.ts`                    | Plain values                                                   |
+| `*.routes.test.ts`                    | The real routes and services, on the fakes from `setupFakes()` |
+| `*.repo.test.ts`, `*.service.test.ts` | Postgres in Docker with the real migrations applied            |
+| `bun run test:e2e`                    | The built app in a browser, on Postgres in Docker              |
+| `bun run test:bundle`                 | The functions as Netlify bundles them, on Node                 |
+
+Every repository has its own test beside it, in the feature's `db/`. `bunfig.toml` preloads `testing/setup.ts`, which starts one Postgres before the first server test and stops it after the last. A test calls `setupDatabase()` in `beforeEach` to empty it and wire the real repositories.
+
+Run server tests with `bun run test`, or from `apps/server`, where Bun finds the `bunfig.toml`. They need Docker. GitHub Actions runs them, and Netlify's build doesn't.
+
+When a service depends on a lock, add a test to `<feature>.service.test.ts` that makes two requests at the same moment. It has to fail when you take the lock away.
 
 Run `test:bundle` after adding a package or an alias. Netlify leaves packages out of the bundle as they are, and Node can't run TypeScript from one, so `tsconfig.json` has a `paths` entry that makes `@voila/types` part of the bundle. Nothing else notices when that breaks.
 

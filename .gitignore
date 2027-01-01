@@ -7,3 +7,5 @@ dist/
 .DS_Store
 storybook-static/
 screenshots/
+playwright-report/
+test-results/

@@ -24,12 +24,21 @@ Your local goals live in `.netlify/db`. Delete that folder to start again.
 | ----------------------------------- | ------------------------------------------------------- |
 | `bun run storybook`                 | Every screen and component, with made-up data           |
 | `bun run screenshots <folder>`      | Saves a picture of every story, and fails if one breaks |
-| `bun run lint`, `typecheck`, `test` | The quick checks                                        |
-| `bun run test:e2e`                  | The whole app in a browser, with a simulated passkey    |
+| `bun run lint`, `typecheck`, `test` | Linting, types, and every test that needs no browser    |
 | `bun run test:bundle`               | The functions, bundled and run the way Netlify does it  |
 | `bun run db:generate`               | Writes a migration after you change the schema          |
 
-`screenshots` and `test:e2e` need a browser: run `bunx playwright install chromium` once.
+`screenshots` needs a browser: run `bunx playwright install chromium` once.
+
+### Tests that run in GitHub Actions
+
+`.github/workflows/ci.yml` runs every check on each pull request and on `main`. The server and browser tests start Postgres in Docker with [Testcontainers](https://testcontainers.com). Netlify's build has no Docker, so it runs only the client and shared tests.
+
+| Command            | What it does                                                               |
+| ------------------ | -------------------------------------------------------------------------- |
+| `bun run test:e2e` | The built app in a browser, with a simulated passkey and Netlify's headers |
+
+If a browser test fails, download `playwright-report` from the run. It has a recording of every step.
 
 ## Put it on Netlify
 

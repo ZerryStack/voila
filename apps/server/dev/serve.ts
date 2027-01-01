@@ -1,15 +1,12 @@
 /**
  * Runs the API on this computer: the same function files Netlify runs, on a local Postgres that keeps its data in
- * .netlify/db. Pending migrations are applied first. `--fresh` starts with an empty database in memory.
+ * .netlify/db. Pending migrations are applied first. With DATABASE_URL set, it uses that database as it is instead.
  */
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { NetlifyDB } from "@netlify/database-dev";
 import { reset } from "#di";
 
-const root = join(import.meta.dir, "../../..");
-const directory = join(root, ".netlify/db");
-const fresh = Bun.argv.includes("--fresh");
 const port = Number(process.env.API_PORT ?? 8888);
 
 process.env.SITE_ORIGIN ??= "http://localhost:5173";
@@ -18,11 +15,19 @@ if (!process.env.SETUP_CODE) {
   process.exit(1);
 }
 
-if (!fresh) await mkdir(directory, { recursive: true });
-const database = new NetlifyDB(fresh ? { logger: () => {} } : { directory, logger: () => {} });
-process.env.NETLIFY_DB_URL = await database.start();
+const startLocalDatabase = async (): Promise<string> => {
+  const root = join(import.meta.dir, "../../..");
+  const directory = join(root, ".netlify/db");
+  await mkdir(directory, { recursive: true });
+  const database = new NetlifyDB({ directory, logger: () => {} });
+  const url = await database.start();
+  const applied = await database.applyMigrations(join(root, "netlify/database/migrations"));
+  console.log(`${applied.length} new migrations applied.`);
+  return url;
+};
+
+process.env.NETLIFY_DB_URL = process.env.DATABASE_URL ?? (await startLocalDatabase());
 process.env.NETLIFY_DB_DRIVER = "server";
-const applied = await database.applyMigrations(join(root, "netlify/database/migrations"));
 
 // On Netlify each function has a process, and a registry, to itself. Here they share one.
 const { default: access } = await import("#functions/access");
@@ -33,4 +38,4 @@ Bun.serve({
   port,
   fetch: (request) => (/^\/api\/access(\/|$)/.test(new URL(request.url).pathname) ? access(request) : api(request)),
 });
-console.log(`API on http://localhost:${port}, ${applied.length} new migrations applied.`);
+console.log(`API on http://localhost:${port}`);

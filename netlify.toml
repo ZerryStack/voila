@@ -3,8 +3,9 @@
 [build]
   # The whole monorepo. Without this, Netlify guesses apps/client and then finds neither the API nor the migrations.
   base = "/"
+  # Server tests need Docker, which Netlify has not got. GitHub Actions runs them.
   # --frozen-lockfile stops a deploy that would run versions nobody tested.
-  command = "bun install --frozen-lockfile && bun run typecheck && bun test && bun run build"
+  command = "bun install --frozen-lockfile && bun run typecheck && bun run --filter @voila/types --filter @voila/client test && bun run build"
   publish = "apps/client/dist"
 
 [build.environment]
