@@ -3,8 +3,14 @@ import { SimpleWebAuthnPasskeyVerifier } from "#features/access/adapters";
 import { DrizzleAccessRepository } from "#features/access/db";
 import { accessRepoToken, passkeyVerifierToken } from "#features/access/domain";
 import { CookieSessionGate } from "#features/access/http";
+import { NetlifyBlobsBackupStore } from "#features/backups/adapters";
+import { backupStoreToken } from "#features/backups/domain";
+import { NetlifyBlobsPhotoStore } from "#features/goals/adapters";
 import { DrizzleGoalRepository } from "#features/goals/db";
-import { goalRepoToken } from "#features/goals/domain";
+import { goalRepoToken, photoStoreToken } from "#features/goals/domain";
+import { WebPushSender } from "#features/reminders/adapters";
+import { DrizzleReminderRepository } from "#features/reminders/db";
+import { pushSenderToken, reminderRepoToken } from "#features/reminders/domain";
 import { configToken, readConfig } from "#shared/config";
 import { connect, databaseToken } from "#shared/database";
 import { clockToken, SystemClock } from "#shared/domain";
@@ -24,4 +30,10 @@ export function register(): void {
   provide(passkeyVerifierToken, () => new SimpleWebAuthnPasskeyVerifier());
 
   provide(goalRepoToken, () => new DrizzleGoalRepository());
+  provide(photoStoreToken, () => new NetlifyBlobsPhotoStore());
+
+  provide(backupStoreToken, () => new NetlifyBlobsBackupStore());
+
+  provide(reminderRepoToken, () => new DrizzleReminderRepository());
+  provide(pushSenderToken, () => new WebPushSender());
 }

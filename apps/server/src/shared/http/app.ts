@@ -1,6 +1,9 @@
 import { zValidator } from "@hono/zod-validator";
 import type { ApiError } from "@voila/types";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { every } from "hono/combine";
+import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import type { ZodType } from "zod";
 import { inject } from "#di";
@@ -13,7 +16,7 @@ const base = (): Hono => {
 
   app.use(async (c, next) => {
     await next();
-    c.header("Cache-Control", "no-store");
+    if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
     c.header("X-Content-Type-Options", "nosniff");
   });
 
@@ -65,6 +68,24 @@ export const body = <T extends ZodType>(schema: T) =>
       return c.json<ApiError>({ code: "invalid_input", message }, 400);
     }
   });
+
+/** Reads what comes after the question mark. */
+export const query = <T extends ZodType>(schema: T) =>
+  zValidator("query", schema, (result, c) => {
+    if (!result.success) return c.json<ApiError>({ code: "invalid_input", message: "That address isn't right." }, 400);
+  });
+
+/** Lets through a body of one type, up to a size. */
+export const file = (type: string, maxSize: number, tooBig: string) =>
+  every(
+    createMiddleware(async (c, next) => {
+      if (c.req.header("Content-Type") !== type) {
+        return c.json<ApiError>({ code: "invalid_input", message: "That kind of file can't be used." }, 400);
+      }
+      return next();
+    }),
+    bodyLimit({ maxSize, onError: (c) => c.json<ApiError>({ code: "invalid_input", message: tooBig }, 413) }),
+  );
 
 /** Reads IDs from the address. An address that can't be one of ours is simply not found. */
 export const params = <T extends ZodType>(schema: T) =>

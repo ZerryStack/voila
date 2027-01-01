@@ -18,11 +18,12 @@ interface Props {
 
 export const GoalForm = ({ goal, back, onSaved }: Props) => {
   const t = useT(strings);
-  const [kind, setKind] = useState<"working" | "already">("working");
+  const [kind, setKind] = useState<"working" | "someday" | "already">("working");
   const [title, setTitle] = useState(goal?.title ?? "");
   const [area, setArea] = useState<Area>(goal?.area ?? "health");
   const [target, setTarget] = useState<string>(goal?.targetOn ?? "");
   const [finished, setFinished] = useState<string>(Day.today());
+  const [count, setCount] = useState(goal?.counter ? String(goal.counter.target) : "");
   const [why, setWhy] = useState(goal?.why ?? "");
   const [note, setNote] = useState("");
   const [steps, setSteps] = useState<StepDraft[]>(
@@ -34,10 +35,16 @@ export const GoalForm = ({ goal, back, onSaved }: Props) => {
   const save = (): Promise<Goal | null> => {
     if (already) return GoalCommands.logWin({ title, area, finishedOn: LocalDate(finished), note });
     const written = steps.filter((step) => step.text.trim() !== "");
-    const common = { title, area, why, targetOn: target ? LocalDate(target) : null };
+    const common = {
+      title,
+      area,
+      why,
+      targetOn: target ? LocalDate(target) : null,
+      countTo: count ? Number(count) : null,
+    };
     return goal
       ? GoalCommands.update(goal.id, { ...common, steps: written.map(({ id, text }) => ({ id, text })) })
-      : GoalCommands.create({ ...common, steps: written.map(({ text }) => text) });
+      : GoalCommands.create({ ...common, someday: kind === "someday", steps: written.map(({ text }) => text) });
   };
 
   const submit = async (event: FormEvent) => {
@@ -60,6 +67,7 @@ export const GoalForm = ({ goal, back, onSaved }: Props) => {
             onChange={setKind}
             options={[
               { value: "working", label: t("form.working") },
+              { value: "someday", label: t("form.someday") },
               { value: "already", label: t("form.already") },
             ]}
           />
@@ -85,8 +93,24 @@ export const GoalForm = ({ goal, back, onSaved }: Props) => {
           </>
         ) : (
           <>
-            <Field label={t("form.target")}>
-              <TextInput type="date" value={target} onChange={(event) => setTarget(event.target.value)} />
+            {(goal ? !goal.someday : kind === "working") && (
+              <Field label={t("form.target")}>
+                <TextInput type="date" value={target} onChange={(event) => setTarget(event.target.value)} />
+              </Field>
+            )}
+            <Field label={t("form.count")}>
+              <TextInput
+                type="number"
+                inputMode="numeric"
+                min={2}
+                max={100_000}
+                aria-describedby="count-hint"
+                value={count}
+                onChange={(event) => setCount(event.target.value)}
+              />
+              <span id="count-hint" className="font-normal text-muted text-sm">
+                {t("form.countHint")}
+              </span>
             </Field>
             <StepsEditor steps={steps} onChange={setSteps} />
             <Field label={t("form.why")}>

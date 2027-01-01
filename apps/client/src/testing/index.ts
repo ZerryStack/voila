@@ -1,3 +1,14 @@
 export { apiHandlers, MockApi } from "#testing/api.mock";
-export { makeFinishedGoal, makeGoal, makePasskey, makeStep, TODAY } from "#testing/factories";
-export { BUSY_YEAR, FINISHED, GOALS, IN_PROGRESS, PASSKEYS } from "#testing/fixtures";
+export { makeEntry, makeFinishedGoal, makeGoal, makePasskey, makePhoto, makeStep, TODAY } from "#testing/factories";
+export {
+  BACKUP_DAYS,
+  BUSY_YEAR,
+  COUNTED,
+  FINISHED,
+  GOALS,
+  IN_PROGRESS,
+  MEMORY,
+  PASSKEYS,
+  SOMEDAY,
+} from "#testing/fixtures";
+export { pickPhoto } from "#testing/photo.mock";

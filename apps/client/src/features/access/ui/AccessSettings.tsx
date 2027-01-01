@@ -7,8 +7,8 @@ import { useT } from "#shared/hooks";
 import { Day } from "#shared/lib";
 import { Button, ConfirmDialog, Screen, SegmentedControl } from "#shared/ui";
 
-/** `data` is where the app puts "download my goals": this feature knows nothing about goals. */
-export const AccessSettings = ({ data }: { data: ReactNode }) => {
+/** `children` is where the app puts settings that belong to other features, which this one knows nothing about. */
+export const AccessSettings = ({ children }: { children?: ReactNode }) => {
   const t = useT(strings);
   const { data: passkeys = [] } = usePasskeys();
   const { data: settings } = useAccessSettings();
@@ -66,10 +66,7 @@ export const AccessSettings = ({ data }: { data: ReactNode }) => {
           />
         )}
       </section>
-      <section>
-        <h2 className="font-semibold text-lg">{t("settings.data")}</h2>
-        {data}
-      </section>
+      {children}
       <Button kind="outline" className="mt-auto" onClick={() => void AccessCommands.lock()}>
         {t("settings.lock")}
       </Button>

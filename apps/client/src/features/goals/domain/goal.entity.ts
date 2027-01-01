@@ -1,4 +1,4 @@
-import type { Goal, LocalDate, Step } from "@voila/types";
+import type { Counter, Goal, LocalDate, Step } from "@voila/types";
 import { Day } from "#shared/lib";
 
 /** A goal that is finished, so its date is there. */
@@ -21,8 +21,16 @@ export const GoalEntity = {
   /** The soonest target first, then goals with no target. */
   inProgress: (goals: readonly Goal[]): Goal[] =>
     goals
-      .filter((goal) => !GoalEntity.isFinished(goal))
+      .filter((goal) => !GoalEntity.isFinished(goal) && !goal.someday)
       .sort((a, b) => (a.targetOn ?? "9999").localeCompare(b.targetOn ?? "9999") || a.id - b.id),
+
+  /** Ideas for later, the newest first. */
+  someday: (goals: readonly Goal[]): Goal[] =>
+    goals.filter((goal) => !GoalEntity.isFinished(goal) && goal.someday).sort((a, b) => b.id - a.id),
+
+  /** How far along it is: by its count if it has one, or else by its steps. Null when there is nothing to go by. */
+  progress: (goal: Pick<Goal, "counter" | "steps">): Counter | null =>
+    goal.counter ?? (goal.steps.length > 0 ? { done: GoalEntity.stepsDone(goal), target: goal.steps.length } : null),
 
   /** Every year with something finished in it, newest first. */
   years: (goals: readonly Goal[]): number[] => [

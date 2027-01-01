@@ -1,7 +1,19 @@
-import type { CreateGoal, FinishGoal, Goal, GoalId, LogWin, StepId, UpdateGoal } from "@voila/types";
+import type {
+  AddEntry,
+  CreateGoal,
+  EntryId,
+  FinishGoal,
+  Goal,
+  GoalId,
+  LogWin,
+  PhotoId,
+  StepId,
+  UpdateGoal,
+} from "@voila/types";
+import { shrinkPhoto } from "#features/goals/application/shrink-photo";
 import { goalsCollection } from "#features/goals/data";
+import { strings } from "#features/goals/language";
 import { request } from "#shared/api";
-import { Day } from "#shared/lib";
 import { attempt } from "#shared/toast";
 
 /** Writes the server's answer into the collection, so every screen shows it without asking again. */
@@ -39,18 +51,29 @@ export const GoalCommands = {
       return id;
     }),
 
-  /** Saves every goal to a file on this device. */
-  download: () =>
+  /** Shows at once, like a step. */
+  count: (id: GoalId, by: 1 | -1) =>
     attempt(async () => {
-      const goals = await request<Goal[]>("GET", "/goals");
-      const file = new Blob([JSON.stringify({ app: "voila", savedOn: Day.today(), goals }, null, 2)], {
-        type: "application/json",
+      const change = goalsCollection.update(id, (draft) => {
+        if (draft.counter) draft.counter.done = Math.max(0, draft.counter.done + by);
       });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(file);
-      link.download = `voila-${Day.today()}.json`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-      return goals.length;
+      await change.when("settled");
+      return id;
     }),
+
+  setSomeday: (id: GoalId, someday: boolean) =>
+    attempt(async () => keep(await request<Goal>("PUT", `/goals/${id}/someday`, { someday }))),
+
+  addEntry: (id: GoalId, input: AddEntry) =>
+    attempt(async () => keep(await request<Goal>("POST", `/goals/${id}/entries`, input))),
+  removeEntry: (id: GoalId, entryId: EntryId) =>
+    attempt(async () => keep(await request<Goal>("DELETE", `/goals/${id}/entries/${entryId}`))),
+
+  addPhoto: (id: GoalId, file: Blob) =>
+    attempt(async () => {
+      const { image, size } = await shrinkPhoto(file);
+      return keep(await request<Goal>("POST", `/goals/${id}/photos?width=${size.width}&height=${size.height}`, image));
+    }, strings.t("photos.unreadable")),
+  removePhoto: (id: GoalId, photoId: PhotoId) =>
+    attempt(async () => keep(await request<Goal>("DELETE", `/goals/${id}/photos/${photoId}`))),
 } as const;

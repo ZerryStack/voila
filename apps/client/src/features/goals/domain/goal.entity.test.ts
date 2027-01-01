@@ -31,3 +31,16 @@ test("the next step is the first one not ticked", () => {
   expect(GoalEntity.nextStep({ steps: [step(1, true), step(2, false), step(3, false)] })?.id).toBe(StepId(2));
   expect(GoalEntity.nextStep({ steps: [step(1, true)] })).toBeNull();
 });
+
+test("someday goals are kept apart until they start", () => {
+  const goals = [goal(1), goal(2, { someday: true }), goal(3, { someday: true }), done(4, "2026-01-01")];
+  expect(GoalEntity.inProgress(goals).map(({ id }) => Number(id))).toEqual([1]);
+  expect(GoalEntity.someday(goals).map(({ id }) => Number(id))).toEqual([3, 2]);
+});
+
+test("progress goes by the count before the steps", () => {
+  const steps = [{ id: StepId(1), text: "One", done: true }];
+  expect(GoalEntity.progress({ counter: null, steps })).toEqual({ done: 1, target: 1 });
+  expect(GoalEntity.progress({ counter: { done: 3, target: 12 }, steps })).toEqual({ done: 3, target: 12 });
+  expect(GoalEntity.progress({ counter: null, steps: [] })).toBeNull();
+});

@@ -14,7 +14,7 @@ export const en = {
     action: "Set up Face ID",
   },
   settings: {
-    title: "Access",
+    title: "Settings",
     passkeys: "Your passkeys",
     never: "Never used",
     used: "Last used {{day}}",
@@ -28,7 +28,6 @@ export const en = {
     addText: "One more on another device or a security key, in case you lose this one.",
     lockAfter: "Lock again after",
     after: { "15_minutes": "15 min", "1_hour": "1 hour", "1_day": "1 day" },
-    data: "Your data",
     lock: "Lock now",
   },
   device: { iPhone: "iPhone", iPad: "iPad", Mac: "Mac", other: "This device", extra: "Backup passkey" },

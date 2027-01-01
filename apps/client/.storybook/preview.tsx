@@ -22,7 +22,7 @@ const preview = definePreview({
   initialGlobals: { viewport: { value: "phone" } },
   beforeEach: ({ msw }) => {
     Clock.freeze(TODAY);
-    msw.use(...apiHandlers);
+    msw.use(...apiHandlers());
     Memory.forget();
     queryClient.clear();
     Toasts.clear();

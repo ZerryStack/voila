@@ -15,6 +15,7 @@ export const InProgressList = ({ goals }: { goals: readonly Goal[] }) => {
       {open.length === 0 && <p className="py-3 text-base text-muted">{t("list.empty")}</p>}
       <ul>
         {open.map((goal) => {
+          const progress = GoalEntity.progress(goal);
           const next = GoalEntity.nextStep(goal);
           const area = AreaInfo.label(goal.area);
           return (
@@ -30,11 +31,7 @@ export const InProgressList = ({ goals }: { goals: readonly Goal[] }) => {
                   </span>
                   {next && <span className="truncate text-muted text-sm">{t("list.next", { step: next.text })}</span>}
                 </span>
-                {goal.steps.length > 0 && (
-                  <span className="shrink-0 text-muted text-sm">
-                    {t("list.progress", { done: GoalEntity.stepsDone(goal), total: goal.steps.length })}
-                  </span>
-                )}
+                {progress && <span className="shrink-0 text-muted text-sm">{t("list.progress", { ...progress })}</span>}
               </Link>
             </li>
           );

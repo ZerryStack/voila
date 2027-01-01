@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import { GoalCommands } from "#features/goals/application";
 import { AreaInfo, type FinishedGoal, GoalEntity } from "#features/goals/domain";
 import { strings } from "#features/goals/language";
+import { PhotoGallery } from "#features/goals/ui/PhotoGallery";
 import { useT } from "#shared/hooks";
 import { cn, Day } from "#shared/lib";
 import { Button, ButtonLink, Field, Stone, TextArea, TextInput } from "#shared/ui";
@@ -70,6 +71,9 @@ export const FinishGoal = ({ goal, goals }: Props) => {
             <p className="text-lg text-pine-text">
               {daysEarly > 0 ? t("finish.early", { count: daysEarly }) : t("finish.saved")}
             </p>
+            <div className="rounded-3xl bg-mist p-4 text-ink">
+              <PhotoGallery goal={goal} />
+            </div>
             <div className="mt-auto flex flex-col gap-2 pt-4">
               <ButtonLink href="/timeline">{t("finish.timeline")}</ButtonLink>
               <ButtonLink href="/" kind="quiet" className="text-white">

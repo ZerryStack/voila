@@ -6,7 +6,9 @@ import {
   passkeyVerifierToken,
 } from "#features/access/domain";
 import { CookieSessionGate } from "#features/access/http";
-import { FakeGoalRepository, goalRepoToken } from "#features/goals/domain";
+import { backupStoreToken, FakeBackupStore } from "#features/backups/domain";
+import { FakeGoalRepository, FakePhotoStore, goalRepoToken, photoStoreToken } from "#features/goals/domain";
+import { FakePushSender, FakeReminderRepository, pushSenderToken, reminderRepoToken } from "#features/reminders/domain";
 import { configToken } from "#shared/config";
 import { type Database, databaseToken } from "#shared/database";
 import { clockToken, FakeClock } from "#shared/domain";
@@ -26,6 +28,15 @@ export const setupFakes = (at = new Date("2027-01-01T12:00:00Z")) => {
   provide(sessionGateToken, () => new CookieSessionGate());
   provide(accessRepoToken, () => access);
   provide(passkeyVerifierToken, () => new FakePasskeyVerifier());
-  provide(goalRepoToken, () => new FakeGoalRepository());
-  return { clock, access };
+  const goals = new FakeGoalRepository();
+  const photos = new FakePhotoStore();
+  const backups = new FakeBackupStore();
+  const reminders = new FakeReminderRepository();
+  const push = new FakePushSender();
+  provide(goalRepoToken, () => goals);
+  provide(photoStoreToken, () => photos);
+  provide(backupStoreToken, () => backups);
+  provide(reminderRepoToken, () => reminders);
+  provide(pushSenderToken, () => push);
+  return { clock, access, goals, photos, backups, reminders, push };
 };

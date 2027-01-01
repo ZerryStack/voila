@@ -17,6 +17,14 @@
     "#features/goals/domain": "./src/features/goals/domain/index.ts",
     "#features/goals/http": "./src/features/goals/http/index.ts",
     "#features/goals/db": "./src/features/goals/db/index.ts",
+    "#features/goals/adapters": "./src/features/goals/adapters/index.ts",
+    "#features/backups/domain": "./src/features/backups/domain/index.ts",
+    "#features/backups/http": "./src/features/backups/http/index.ts",
+    "#features/backups/adapters": "./src/features/backups/adapters/index.ts",
+    "#features/reminders/domain": "./src/features/reminders/domain/index.ts",
+    "#features/reminders/http": "./src/features/reminders/http/index.ts",
+    "#features/reminders/db": "./src/features/reminders/db/index.ts",
+    "#features/reminders/adapters": "./src/features/reminders/adapters/index.ts",
     "#features/*": "./src/features/*.ts",
     "#workflows/*": "./src/workflows/*.ts",
     "#testing": "./src/testing/index.ts",
@@ -31,6 +39,7 @@
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.4",
+    "@netlify/blobs": "^11.1.15",
     "@netlify/database": "^2.0.6",
     "@netlify/functions": "^7.1.1",
     "@simplewebauthn/server": "^14.2.1",
@@ -38,16 +47,19 @@
     "date-fns": "^4.4.0",
     "drizzle-orm": "1.0.0-beta.22",
     "hono": "^5.0.8",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@netlify/database-dev": "^1.0.2",
     "@testcontainers/postgresql": "^12.2.4",
     "@types/pg": "^8.23.1",
+    "@types/web-push": "^3.6.4",
     "drizzle-kit": "1.0.0-beta.22",
     "pg": "^8.23.1"
   },
   "exports": {
-    "./testing/postgres": "./src/testing/postgres.ts"
+    "./testing/postgres": "./src/testing/postgres.ts",
+    "./testing/blobs": "./src/testing/blobs.ts"
   }
 }

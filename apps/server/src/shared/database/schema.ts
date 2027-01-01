@@ -1,4 +1,4 @@
-import type { Area, GoalId, LocalDate, LockAfter, PasskeyId, StepId } from "@voila/types";
+import type { Area, EntryId, GoalId, LocalDate, LockAfter, PasskeyId, PhotoId, StepId } from "@voila/types";
 import { sql } from "drizzle-orm";
 import { boolean, check, date, index, integer, jsonb, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 
@@ -50,20 +50,70 @@ export const goals = pgTable("goals", {
   targetOn: date("target_on", { mode: "string" }).$type<LocalDate>(),
   finishedOn: date("finished_on", { mode: "string" }).$type<LocalDate>(),
   note: text("note").notNull(),
+  someday: boolean("someday").notNull().default(false),
+  /** Null unless the goal is reached by counting. */
+  countTarget: integer("count_target"),
+  countDone: integer("count_done").notNull().default(0),
   createdAt: instant("created_at").notNull(),
 });
+
+const ofGoal = () =>
+  integer("goal_id")
+    .$type<GoalId>()
+    .notNull()
+    .references(() => goals.id, { onDelete: "cascade" });
 
 export const goalSteps = pgTable(
   "goal_steps",
   {
     id: serial("id").$type<StepId>().primaryKey(),
-    goalId: integer("goal_id")
-      .$type<GoalId>()
-      .notNull()
-      .references(() => goals.id, { onDelete: "cascade" }),
+    goalId: ofGoal(),
     position: integer("position").notNull(),
     text: text("text").notNull(),
     done: boolean("done").notNull(),
   },
   (table) => [index("goal_steps_goal_id").on(table.goalId)],
 );
+
+export const goalEntries = pgTable(
+  "goal_entries",
+  {
+    id: serial("id").$type<EntryId>().primaryKey(),
+    goalId: ofGoal(),
+    writtenOn: date("written_on", { mode: "string" }).$type<LocalDate>().notNull(),
+    text: text("text").notNull(),
+  },
+  (table) => [index("goal_entries_goal_id").on(table.goalId)],
+);
+
+/** Which photos belong to which goal. The pictures themselves are in Netlify Blobs, under the same ID. */
+export const goalPhotos = pgTable(
+  "goal_photos",
+  {
+    id: text("id").$type<PhotoId>().primaryKey(),
+    goalId: ofGoal(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+  },
+  (table) => [index("goal_photos_goal_id").on(table.goalId)],
+);
+
+/** The pair that proves a notification came from this site. One row, made the first time it is needed. */
+export const pushKeys = pgTable(
+  "push_keys",
+  {
+    id: integer("id").primaryKey().default(1),
+    publicKey: text("public_key").notNull(),
+    privateKey: text("private_key").notNull(),
+  },
+  (table) => [check("push_keys_is_single", sql`${table.id} = 1`)],
+);
+
+/** One for each device that asked for reminders. */
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  endpoint: text("endpoint").primaryKey(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  timeZone: text("time_zone").notNull(),
+  createdAt: instant("created_at").notNull(),
+});

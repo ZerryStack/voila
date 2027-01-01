@@ -21,9 +21,25 @@ test("areas are counted, fullest first, and empty ones are left out", () => {
   ]);
 });
 
-test("the longest note is the one remembered", () => {
-  expect(YearView.build(goals, 2026, 2027).remembered?.note).toBe("A longer note");
-  expect(YearView.build(goals, 2024, 2027).remembered).toBeNull();
+test("the three longest notes are remembered, in the order they happened", () => {
+  const noted = ["ccc", "b", "aaaa", "dd"].map((note, month) =>
+    goal(10 + month, "life", `2026-0${month + 1}-01`, note),
+  );
+  expect(YearView.build(noted, 2026, 2027).remembered.map(({ note }) => note)).toEqual(["ccc", "aaaa", "dd"]);
+  expect(YearView.build(goals, 2024, 2027).remembered).toEqual([]);
+});
+
+test.each([
+  ["2026-11-30", null],
+  ["2026-12-01", 2026],
+  ["2027-01-15", 2026],
+  ["2027-01-16", null],
+])("on %s the year to look back on is %p", (day, year) => {
+  expect(YearView.toLookBackOn(goals, LocalDate(day))).toBe(year);
+});
+
+test("a year with nothing in it isn't worth looking back on", () => {
+  expect(YearView.toLookBackOn(goals, LocalDate("2026-01-02"))).toBeNull();
 });
 
 test("years with nothing in them are skipped, but this year can always be reached", () => {

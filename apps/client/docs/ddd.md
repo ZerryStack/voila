@@ -42,7 +42,7 @@ apps/client/
       api/                    request(), the query client, Memory, SessionEnd, ApiFailure
       i18n/                   the i18next instance, defineTranslations
       hooks/                  useT
-      lib/                    Day, Clock, cn
+      lib/                    Day, Clock, cn, saveFile, shareFile
       toast/                  Toasts, attempt
       ui/                     Button, Field, SegmentedControl, Stone, Screen, ConfirmDialog
     styles/app.css            Tailwind and the design tokens
@@ -51,15 +51,18 @@ apps/client/
 
 ## Features
 
-| Feature    | Owns                                                                                         | Layers     |
-| ---------- | -------------------------------------------------------------------------------------------- | ---------- |
-| `access`   | The lock screen, first setup, passkeys, "Lock again after", `AccessGate`                     | all four   |
-| `goals`    | The goals collection, `GoalEntity`, areas and their colors, `GoalCommands`, the goal screens | all four   |
-| `stack`    | The pile of stones on the home screen, `StackView`                                           | domain, ui |
-| `timeline` | Finished goals by year, and search                                                           | domain, ui |
-| `year`     | One year's count by area, and a note from that year                                          | domain, ui |
+| Feature     | Owns                                                                                           | Layers                  |
+| ----------- | ---------------------------------------------------------------------------------------------- | ----------------------- |
+| `access`    | The lock screen, first setup, passkeys, "Lock again after", `AccessGate`                       | all four                |
+| `goals`     | The goals collection, `GoalEntity`, areas and their colors, `GoalCommands`, the goal screens   | all four                |
+| `stack`     | The pile of stones on the home screen, `StackView`                                             | domain, ui              |
+| `timeline`  | Finished goals by year, with search and filters                                                | domain, ui              |
+| `year`      | One year's count by area, its photos and notes, the image to save, and the December invitation | domain, application, ui |
+| `memories`  | Something finished around today in an earlier year                                             | domain, ui              |
+| `backups`   | The download file and how it is read back, importing, and restoring a daily backup             | all four                |
+| `reminders` | Whether this device gets notifications, and turning them on and off                            | all four                |
 
-`stack`, `timeline` and `year` are three ways of looking at the same list, so they depend on `goals` and never on each other. `goals` depends on none of them. Keep the graph one-way: if two features need each other, the shared part is a third feature or belongs in `shared/`.
+`stack`, `timeline`, `year` and `memories` are ways of looking at the same list, so they depend on `goals`. They leave each other alone, with one exception: `year` reads `StackView` from `stack/domain`, so that the image it saves has the same pile as the home screen. `goals` depends on none of them. Keep the graph one-way: if two features need each other, the shared part is a third feature or belongs in `shared/`.
 
 ## The layers
 
@@ -144,9 +147,9 @@ Every screen has an address, so the back gesture works and a goal can be bookmar
 | `/goals/:id`        | One goal                              |
 | `/goals/:id/edit`   | Change a goal                         |
 | `/goals/:id/finish` | Mark it done                          |
-| `/timeline`         | Timeline and search                   |
+| `/timeline`         | Timeline, search and filters          |
 | `/year/:year`       | One year                              |
-| `/access`           | Passkeys, lock time, data download    |
+| `/settings`         | Passkeys, lock time, data download    |
 
 Addresses hold IDs and years. They never hold a goal's title or a search term.
 

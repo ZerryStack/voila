@@ -1,5 +1,5 @@
 import { type Instant, LocalDate } from "@voila/types";
-import { differenceInCalendarDays, format, isSameYear, parseISO } from "date-fns";
+import { addYears, differenceInCalendarDays, format, isSameYear, parseISO } from "date-fns";
 import { Clock } from "#shared/lib/clock";
 
 /** Calendar days, in the person's own time zone. */
@@ -12,6 +12,9 @@ export const Day = {
   near: (day: LocalDate): string =>
     format(parseISO(day), isSameYear(parseISO(day), Clock.now()) ? "MMMM d" : "MMMM d, yyyy"),
   long: (day: LocalDate): string => format(parseISO(day), "MMMM d, yyyy"),
+  /** The same day in another year. February 29 becomes the 28th when it has to. */
+  inYear: (day: LocalDate, year: number): LocalDate =>
+    LocalDate(format(addYears(parseISO(day), year - Day.year(day)), "yyyy-MM-dd")),
   monthName: (day: LocalDate): string => format(parseISO(day), "MMMM"),
   year: (day: LocalDate): number => Number(day.slice(0, 4)),
   /** Days from `from` to `to`. Negative when `to` is earlier. */

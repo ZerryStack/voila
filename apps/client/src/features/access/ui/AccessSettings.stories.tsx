@@ -1,12 +1,8 @@
 import { AccessSettings } from "#features/access/ui/AccessSettings";
-import { Button } from "#shared/ui";
 import preview from "#storybook/preview";
 import { MockApi, PASSKEYS } from "#testing";
 
-const meta = preview.meta({
-  component: AccessSettings,
-  args: { data: <Button kind="quiet">Download all goals</Button> },
-});
+const meta = preview.meta({ component: AccessSettings });
 
 export const TwoPasskeys = meta.story({});
 export const OnlyPasskey = meta.story({

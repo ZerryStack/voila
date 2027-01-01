@@ -4,6 +4,9 @@ import { Link } from "wouter";
 import { GoalCommands } from "#features/goals/application";
 import { AreaInfo, GoalEntity } from "#features/goals/domain";
 import { strings } from "#features/goals/language";
+import { CounterControl } from "#features/goals/ui/CounterControl";
+import { EntryLog } from "#features/goals/ui/EntryLog";
+import { PhotoGallery } from "#features/goals/ui/PhotoGallery";
 import { useT } from "#shared/hooks";
 import { cn, Day } from "#shared/lib";
 import { Button, ButtonLink, ConfirmDialog } from "#shared/ui";
@@ -15,9 +18,11 @@ export const GoalDetail = ({ goal, onRemoved }: { goal: Goal; onRemoved: () => v
   const finished = GoalEntity.isFinished(goal);
   const when = finished
     ? t("goal.finished", { area, day: Day.long(goal.finishedOn) })
-    : goal.targetOn
-      ? t("goal.by", { area, day: Day.long(goal.targetOn) })
-      : area;
+    : goal.someday
+      ? t("goal.someday", { area })
+      : goal.targetOn
+        ? t("goal.by", { area, day: Day.long(goal.targetOn) })
+        : area;
 
   const remove = async () => {
     setAsking(false);
@@ -44,6 +49,14 @@ export const GoalDetail = ({ goal, onRemoved }: { goal: Goal; onRemoved: () => v
             </p>
           </section>
         )}
+        {goal.counter && !finished && (
+          <CounterControl
+            counter={goal.counter}
+            color={AreaInfo.color(goal.area)}
+            onCount={(by) => void GoalCommands.count(goal.id, by)}
+          />
+        )}
+        {(finished || goal.photos.length > 0) && <PhotoGallery goal={goal} />}
         {goal.steps.length > 0 && (
           <section>
             <h2 className="mb-1 font-semibold text-lg">
@@ -74,14 +87,24 @@ export const GoalDetail = ({ goal, onRemoved }: { goal: Goal; onRemoved: () => v
             </p>
           </section>
         )}
+        {(!goal.someday || goal.entries.length > 0) && <EntryLog goal={goal} />}
+        {!finished && !goal.someday && goal.photos.length === 0 && <PhotoGallery goal={goal} />}
         <div className="mt-auto flex flex-col gap-3 pt-2">
-          <ButtonLink href={`/goals/${goal.id}/finish`} kind={finished ? "outline" : "primary"}>
+          {goal.someday && (
+            <Button onClick={() => void GoalCommands.setSomeday(goal.id, false)}>{t("goal.start")}</Button>
+          )}
+          <ButtonLink href={`/goals/${goal.id}/finish`} kind={finished || goal.someday ? "outline" : "primary"}>
             {finished ? t("goal.editFinish") : t("goal.markDone")}
           </ButtonLink>
           <div className="flex flex-wrap items-center justify-between gap-x-6">
             <ButtonLink href={`/goals/${goal.id}/edit`} kind="quiet">
               {t("goal.edit")}
             </ButtonLink>
+            {!finished && !goal.someday && (
+              <Button kind="quiet" onClick={() => void GoalCommands.setSomeday(goal.id, true)}>
+                {t("goal.setAside")}
+              </Button>
+            )}
             {finished && (
               <Button kind="quiet" onClick={() => void GoalCommands.reopen(goal.id)}>
                 {t("goal.reopen")}

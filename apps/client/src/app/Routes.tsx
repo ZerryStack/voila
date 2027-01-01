@@ -3,18 +3,13 @@ import type { ReactNode } from "react";
 import { Redirect, Route, Switch, useLocation } from "wouter";
 import { strings } from "#app/language";
 import { AccessSettings } from "#features/access";
-import {
-  FinishGoal,
-  GoalCommands,
-  GoalDetail,
-  GoalForm,
-  GoalNotFound,
-  InProgressList,
-  useGoals,
-} from "#features/goals";
+import { BackupSettings } from "#features/backups";
+import { FinishGoal, GoalDetail, GoalForm, GoalNotFound, InProgressList, SomedayList, useGoals } from "#features/goals";
+import { MemoryCard } from "#features/memories";
+import { ReminderSettings } from "#features/reminders";
 import { GoalStack } from "#features/stack";
 import { Timeline } from "#features/timeline";
-import { YearReview } from "#features/year";
+import { YearInvitation, YearReview } from "#features/year";
 import { useT } from "#shared/hooks";
 import { Clock } from "#shared/lib";
 import { Button, Screen } from "#shared/ui";
@@ -50,8 +45,11 @@ export const Routes = () => {
           <div className="flex min-w-0 md:flex-1">
             <GoalStack goals={goals} year={thisYear} />
           </div>
-          <div className="px-6 pt-6 pb-8 md:min-w-0 md:flex-1 md:px-10 md:pt-11">
+          <div className="flex flex-col gap-7 px-6 pt-6 pb-8 md:min-w-0 md:flex-1 md:px-10 md:pt-11">
+            <YearInvitation goals={goals} />
+            <MemoryCard goals={goals} />
             <InProgressList goals={goals} />
+            <SomedayList goals={goals} />
           </div>
         </main>
       </Route>
@@ -83,14 +81,14 @@ export const Routes = () => {
           )
         }
       </Route>
+      <Route path="/settings">
+        <AccessSettings>
+          <ReminderSettings />
+          <BackupSettings />
+        </AccessSettings>
+      </Route>
       <Route path="/access">
-        <AccessSettings
-          data={
-            <Button kind="quiet" onClick={() => void GoalCommands.download()}>
-              {t("download")}
-            </Button>
-          }
-        />
+        <Redirect to="/settings" />
       </Route>
       <Route>
         <Redirect to="/" />
