@@ -1,4 +1,5 @@
 import {
+  browserSupportsWebAuthn,
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
   startAuthentication,
@@ -39,6 +40,9 @@ const forget = (): void => {
 };
 
 export const AccessCommands = {
+  /** Whether this browser can use a passkey at all. Ones built into other apps often can't. */
+  canUsePasskeys: (): boolean => browserSupportsWebAuthn(),
+
   setUp: (code: string) =>
     withDevice(async () => {
       const response = await create(await request<Ceremony>("POST", "/access/setup/start", { code }));

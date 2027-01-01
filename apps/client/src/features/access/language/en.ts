@@ -1,6 +1,7 @@
 export const en = {
   private: "This is a private site.",
   unlock: "Unlock with Face ID",
+  unsupported: "This browser can't use Face ID. Open this page in Safari instead.",
   unlocking: "Waiting for your device…",
   cancelled: "Nothing was unlocked. Try again when you're ready.",
   failed: "Your device couldn't do that. Try again.",

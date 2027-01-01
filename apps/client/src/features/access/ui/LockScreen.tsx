@@ -16,8 +16,13 @@ const FaceIcon = () => (
   </svg>
 );
 
+interface Props {
+  setup?: boolean;
+  supported?: boolean;
+}
+
 /** What everyone else sees. It says nothing about what is inside. */
-export const LockScreen = ({ setup = false }: { setup?: boolean }) => {
+export const LockScreen = ({ setup = false, supported = AccessCommands.canUsePasskeys() }: Props) => {
   const t = useT(strings);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -40,24 +45,28 @@ export const LockScreen = ({ setup = false }: { setup?: boolean }) => {
           <Stone className="h-15.5 w-50 translate-x-1 bg-pine-soft" />
           <div className="h-2 w-68 rounded-full bg-pine-deep" />
         </div>
-        <form onSubmit={open} className="flex flex-col gap-4">
-          {setup && (
-            <Field label={t("setup.code")}>
-              <TextInput
-                required
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-              />
-            </Field>
-          )}
-          <Button type="submit" disabled={busy} className="min-h-15">
-            <FaceIcon />
-            {busy ? t("unlocking") : setup ? t("setup.action") : t("unlock")}
-          </Button>
-        </form>
+        {supported ? (
+          <form onSubmit={open} className="flex flex-col gap-4">
+            {setup && (
+              <Field label={t("setup.code")}>
+                <TextInput
+                  required
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                />
+              </Field>
+            )}
+            <Button type="submit" disabled={busy} className="min-h-15">
+              <FaceIcon />
+              {busy ? t("unlocking") : setup ? t("setup.action") : t("unlock")}
+            </Button>
+          </form>
+        ) : (
+          <p className="text-pretty rounded-2xl bg-pine-deep p-5 font-medium text-lg">{t("unsupported")}</p>
+        )}
       </div>
     </main>
   );
