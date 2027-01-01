@@ -72,7 +72,7 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   emptied: [
     async ({ database }, use) => {
       await database.query(
-        "TRUNCATE owner, passkeys, challenges, sessions, goals, deleted_goals, commands, sync_state, push_keys, push_subscriptions RESTART IDENTITY CASCADE",
+        "TRUNCATE owner, passkeys, challenges, sessions, goals, commands, sync_state, push_keys, push_subscriptions RESTART IDENTITY CASCADE",
       );
       await use(undefined);
     },

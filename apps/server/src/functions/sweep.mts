@@ -6,7 +6,9 @@ register();
 
 export default async (): Promise<void> => {
   const removed = await sweep();
-  console.log(`Swept ${removed.challenges} challenges and ${removed.sessions} sessions.`);
+  console.log(
+    `Swept ${removed.challenges} challenges, ${removed.sessions} sessions and ${removed.goals} deleted goals.`,
+  );
 };
 
 /** 09:00 UTC every day. */

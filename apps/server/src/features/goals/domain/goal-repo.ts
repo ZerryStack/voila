@@ -9,6 +9,8 @@ export interface GoalRepository {
   wasDeleted(id: GoalId): Promise<boolean>;
   /** Adds it, or replaces what is there. */
   save(goal: Goal): Promise<void>;
-  /** Leaves a mark, so that other devices hear about it. */
-  remove(id: GoalId): Promise<void>;
+  /** Hides it from everything above, and lets other devices hear about it. */
+  remove(id: GoalId, now: Date): Promise<void>;
+  /** Erases what was in goals deleted before a date, and says how many. That they were deleted is kept. */
+  eraseDeleted(before: Date): Promise<number>;
 }

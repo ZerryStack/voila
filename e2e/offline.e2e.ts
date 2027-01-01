@@ -93,6 +93,19 @@ test("Face ID opens what is kept here without a connection, and nothing shows be
   await expect(page.getByRole("button", { name: "Unlock to sync" })).toHaveCount(0);
 });
 
+test("when the tab that was sending closes, another takes over", async ({ context, page, database }) => {
+  await begin(page);
+  const other = await context.newPage();
+  await other.goto("/");
+  await expect(other.getByRole("heading", { name: "1 goal done" })).toBeVisible();
+  await context.route("**/api/commands", (route) => route.abort());
+  await addOffline(page, "Read 12 books");
+  await page.close();
+  await context.unroute("**/api/commands");
+  await expect(other.getByRole("link", { name: /Read 12 books/ })).toBeVisible();
+  await expect.poll(() => titles(database)).toEqual(["Ran a 10K", "Read 12 books"]);
+});
+
 test("nothing readable is stored on the device", async ({ page }) => {
   await begin(page);
   const stored = await page.evaluate(async () => {
@@ -121,10 +134,7 @@ test("a change another device made impossible is explained, not dropped", async 
   await page.getByRole("button", { name: "Move back to in progress" }).click();
   await expect(page.getByText(/1 change will sync later/)).toBeVisible();
   await database.query("UPDATE sync_state SET version = version + 1");
-  await database.query(
-    "INSERT INTO deleted_goals (id, version) SELECT goals.id, sync_state.version FROM goals, sync_state",
-  );
-  await database.query("DELETE FROM goals");
+  await database.query("UPDATE goals SET deleted_at = now(), version = (SELECT version FROM sync_state)");
 
   await context.setOffline(false);
   await expect(page.getByRole("alert")).toContainText("A change to “Ran a 10K” couldn't be saved. That goal is gone.");

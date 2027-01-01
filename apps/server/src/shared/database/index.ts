@@ -11,7 +11,6 @@ export {
 export {
   challenges,
   commands,
-  deletedGoals,
   goalEntries,
   goalPhotos,
   goalSteps,

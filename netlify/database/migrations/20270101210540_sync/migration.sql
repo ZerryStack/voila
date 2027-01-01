@@ -6,11 +6,6 @@ CREATE TABLE "commands" (
 	"received_at" timestamp with time zone NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "deleted_goals" (
-	"id" uuid PRIMARY KEY,
-	"version" bigint NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE "sync_state" (
 	"id" integer PRIMARY KEY DEFAULT 1,
 	"version" bigint NOT NULL,
@@ -39,6 +34,7 @@ ALTER TABLE "goal_photos" ADD CONSTRAINT "goal_photos_goal_id_goals_id_fkey" FOR
 ALTER TABLE "goal_steps" ADD CONSTRAINT "goal_steps_goal_id_goals_id_fkey" FOREIGN KEY ("goal_id") REFERENCES "goals"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "goals" ADD COLUMN "version" bigint DEFAULT 1 NOT NULL;--> statement-breakpoint
 ALTER TABLE "goals" ALTER COLUMN "version" SET DEFAULT 0;--> statement-breakpoint
+ALTER TABLE "goals" ADD COLUMN "deleted_at" timestamp with time zone;--> statement-breakpoint
 INSERT INTO "sync_state" ("version") VALUES (1);--> statement-breakpoint
 ALTER TABLE "goal_entries" ADD COLUMN "position" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
 ALTER TABLE "goal_entries" ALTER COLUMN "position" DROP DEFAULT;--> statement-breakpoint

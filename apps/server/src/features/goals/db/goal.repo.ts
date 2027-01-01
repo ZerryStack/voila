@@ -1,21 +1,15 @@
 import type { Goal, GoalChanges, GoalId } from "@voila/types";
-import { and, asc, eq, gt, inArray, notInArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, ne, notInArray } from "drizzle-orm";
 import type { GoalRepository } from "#features/goals/domain";
-import {
-  currentDb,
-  currentVersion,
-  deletedGoals,
-  goalEntries,
-  goalPhotos,
-  goalSteps,
-  goals,
-  nextVersion,
-} from "#shared/database";
+import { currentDb, currentVersion, goalEntries, goalPhotos, goalSteps, goals, nextVersion } from "#shared/database";
 
 type GoalRow = typeof goals.$inferSelect;
 type Parts = Pick<Goal, "steps" | "entries" | "photos">;
 
-const toGoal = ({ countTarget, countDone, version: _version, ...row }: GoalRow, parts: Parts): Goal => ({
+const toGoal = (
+  { countTarget, countDone, version: _version, deletedAt: _deletedAt, ...row }: GoalRow,
+  parts: Parts,
+): Goal => ({
   ...row,
   createdAt: row.createdAt.toISOString(),
   counter: countTarget === null ? null : { done: countDone, target: countTarget },
@@ -35,11 +29,16 @@ const toRow = (goal: Goal, version: number): GoalRow => ({
   countDone: goal.counter?.done ?? 0,
   createdAt: new Date(goal.createdAt),
   version,
+  deletedAt: null,
 });
+
+/** What everything but syncing should see. */
+const notDeleted = isNull(goals.deletedAt);
 
 export class DrizzleGoalRepository implements GoalRepository {
   async list(): Promise<Goal[]> {
-    return this.withParts(await currentDb().select().from(goals).orderBy(asc(goals.createdAt), asc(goals.id)));
+    const rows = await currentDb().select().from(goals).where(notDeleted).orderBy(asc(goals.createdAt), asc(goals.id));
+    return this.withParts(rows);
   }
 
   /**
@@ -50,18 +49,24 @@ export class DrizzleGoalRepository implements GoalRepository {
     const db = currentDb();
     const version = await currentVersion();
     const changed = await db.select().from(goals).where(gt(goals.version, after)).orderBy(asc(goals.createdAt));
-    const withParts = await this.withParts(changed);
-    const gone = await db.select({ id: deletedGoals.id }).from(deletedGoals).where(gt(deletedGoals.version, after));
-    return { version, goals: withParts, deleted: gone.map(({ id }) => id) };
+    const [gone, kept] = [changed.filter((row) => row.deletedAt), changed.filter((row) => !row.deletedAt)];
+    return { version, goals: await this.withParts(kept), deleted: gone.map(({ id }) => id) };
   }
 
   async find(id: GoalId): Promise<Goal | null> {
-    const rows = await currentDb().select().from(goals).where(eq(goals.id, id)).for("update");
+    const rows = await currentDb()
+      .select()
+      .from(goals)
+      .where(and(eq(goals.id, id), notDeleted))
+      .for("update");
     return (await this.withParts(rows))[0] ?? null;
   }
 
   async wasDeleted(id: GoalId): Promise<boolean> {
-    const rows = await currentDb().select({ id: deletedGoals.id }).from(deletedGoals).where(eq(deletedGoals.id, id));
+    const rows = await currentDb()
+      .select({ id: goals.id })
+      .from(goals)
+      .where(and(eq(goals.id, id), isNotNull(goals.deletedAt)));
     return rows.length > 0;
   }
 
@@ -94,12 +99,25 @@ export class DrizzleGoalRepository implements GoalRepository {
     }
   }
 
-  async remove(id: GoalId): Promise<void> {
-    const removed = await currentDb().delete(goals).where(eq(goals.id, id)).returning({ id: goals.id });
-    if (removed.length === 0) return;
+  async remove(id: GoalId, now: Date): Promise<void> {
     await currentDb()
-      .insert(deletedGoals)
-      .values({ id, version: await nextVersion() });
+      .update(goals)
+      .set({ deletedAt: now, version: await nextVersion() })
+      .where(and(eq(goals.id, id), notDeleted));
+  }
+
+  async eraseDeleted(before: Date): Promise<number> {
+    const db = currentDb();
+    const erased = await db
+      .update(goals)
+      .set({ title: "", why: "", note: "" })
+      .where(and(lt(goals.deletedAt, before), ne(goals.title, "")))
+      .returning({ id: goals.id });
+    const ids = erased.map(({ id }) => id);
+    await db.delete(goalSteps).where(inArray(goalSteps.goalId, ids));
+    await db.delete(goalEntries).where(inArray(goalEntries.goalId, ids));
+    await db.delete(goalPhotos).where(inArray(goalPhotos.goalId, ids));
+    return ids.length;
   }
 
   /** Adds what belongs to each goal. */

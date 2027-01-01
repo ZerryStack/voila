@@ -3,7 +3,7 @@ import type { GoalRepository } from "#features/goals/domain/goal-repo";
 
 export class FakeGoalRepository implements GoalRepository {
   private readonly rows = new Map<GoalId, { goal: Goal; version: number }>();
-  private readonly deleted = new Map<GoalId, number>();
+  private readonly deleted = new Map<GoalId, { version: number; at: Date | null }>();
   private version = 0;
 
   async list(): Promise<Goal[]> {
@@ -14,7 +14,7 @@ export class FakeGoalRepository implements GoalRepository {
     return {
       version: this.version,
       goals: [...this.rows.values()].filter(({ version }) => version > after).map(({ goal }) => goal),
-      deleted: [...this.deleted].filter(([, version]) => version > after).map(([id]) => id),
+      deleted: [...this.deleted].filter(([, { version }]) => version > after).map(([id]) => id),
     };
   }
 
@@ -30,7 +30,13 @@ export class FakeGoalRepository implements GoalRepository {
     this.rows.set(goal.id, { goal, version: ++this.version });
   }
 
-  async remove(id: GoalId): Promise<void> {
-    if (this.rows.delete(id)) this.deleted.set(id, ++this.version);
+  async remove(id: GoalId, now: Date): Promise<void> {
+    if (this.rows.delete(id)) this.deleted.set(id, { version: ++this.version, at: now });
+  }
+
+  async eraseDeleted(before: Date): Promise<number> {
+    const old = [...this.deleted].filter(([, { at }]) => at !== null && at < before);
+    for (const [id, { version }] of old) this.deleted.set(id, { version, at: null });
+    return old.length;
   }
 }

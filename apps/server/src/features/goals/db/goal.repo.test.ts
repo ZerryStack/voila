@@ -2,8 +2,10 @@ import { beforeEach, expect, test } from "bun:test";
 import { GoalRules } from "@voila/domain";
 import { createCommand } from "@voila/domain/testing";
 import { EntryId, type Goal, LocalDate, PhotoId, StepId } from "@voila/types";
+import { addDays } from "date-fns";
+import { inject } from "#di";
 import { DrizzleGoalRepository } from "#features/goals/db";
-import { write } from "#shared/database";
+import { databaseToken, goalPhotos, goalSteps, goals as goalsTable, write } from "#shared/database";
 import { setupDatabase } from "#testing";
 
 const now = new Date("2027-01-01T12:00:00Z");
@@ -61,16 +63,32 @@ test("a device hears about what changed since it last asked, and nothing else", 
   expect(await goals.changes(all.version)).toEqual({ version: all.version, goals: [], deleted: [] });
 
   await save({ ...first, title: "Swim 2 km" });
-  await write(() => goals.remove(second.id));
+  await write(() => goals.remove(second.id, now));
   const later = await goals.changes(all.version);
   expect(later.goals.map(({ title }) => title)).toEqual(["Swim 2 km"]);
   expect(later.deleted).toEqual([second.id]);
   expect(await goals.wasDeleted(second.id)).toBe(true);
 });
 
-test("removing a goal that isn't there leaves no mark", async () => {
-  await write(() => goals.remove(make().id));
-  expect(await goals.changes(0)).toEqual({ version: 0, goals: [], deleted: [] });
+test("a deleted goal is out of sight at once, and erased later without being forgotten", async () => {
+  const goal = make({ why: "Secret", photos: [photo(1_700_000_000_000)] });
+  await save(goal);
+  await write(() => goals.remove(goal.id, now));
+  expect(await goals.list()).toEqual([]);
+  expect(await write(() => goals.find(goal.id))).toBeNull();
+
+  expect(await write(() => goals.eraseDeleted(now))).toBe(0);
+  expect(await write(() => goals.eraseDeleted(addDays(now, 1)))).toBe(1);
+  expect(await write(() => goals.eraseDeleted(addDays(now, 1)))).toBe(0);
+  const left = async (table: typeof goalSteps | typeof goalPhotos) => inject(databaseToken).select().from(table);
+  expect([await left(goalSteps), await left(goalPhotos)]).toEqual([[], []]);
+  expect(await inject(databaseToken).select({ why: goalsTable.why }).from(goalsTable)).toEqual([{ why: "" }]);
+  expect((await goals.changes(0)).deleted).toEqual([goal.id]);
+});
+
+test("removing a goal that isn't there changes nothing for anyone", async () => {
+  await write(() => goals.remove(make().id, now));
+  expect(await goals.changes(0)).toMatchObject({ goals: [], deleted: [] });
 });
 
 test("a write that fails leaves nothing behind, not even a version", async () => {

@@ -36,7 +36,7 @@ export const setupDatabase = async (at = new Date("2027-01-01T12:00:00Z")): Prom
   if (!running) throw new Error("No database. Run server tests with `bun run test`, or from apps/server.");
   const { pool } = running;
   await pool.query(
-    "TRUNCATE owner, passkeys, challenges, sessions, goals, deleted_goals, commands, sync_state, push_keys, push_subscriptions RESTART IDENTITY CASCADE",
+    "TRUNCATE owner, passkeys, challenges, sessions, goals, commands, sync_state, push_keys, push_subscriptions RESTART IDENTITY CASCADE",
   );
   reset();
   provide(configToken, () => ({ setupCode: SETUP_CODE, origin: ORIGIN, domain: "voila.example" }));

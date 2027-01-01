@@ -28,6 +28,14 @@ import {
 
 const instant = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 
+/** Spread into every table that devices keep a copy of. */
+const synced = () => ({
+  /** The version this row last changed in. A device asks for everything after the last one it saw. */
+  version: bigint("version", { mode: "number" }).notNull().default(0),
+  /** Set instead of removing the row, so that devices hear about it. Everything that reads skips these. */
+  deletedAt: instant("deleted_at"),
+});
+
 /** One row at most: the check makes a second owner impossible, even when two setups race. */
 export const owner = pgTable(
   "owner",
@@ -79,14 +87,7 @@ export const goals = pgTable("goals", {
   countTarget: integer("count_target"),
   countDone: integer("count_done").notNull().default(0),
   createdAt: instant("created_at").notNull(),
-  /** The version this goal last changed in. A device asks for everything after the last one it saw. */
-  version: bigint("version", { mode: "number" }).notNull().default(0),
-});
-
-/** That a goal was deleted, and nothing about it, so other devices can let go of it too. */
-export const deletedGoals = pgTable("deleted_goals", {
-  id: uuid("id").$type<GoalId>().primaryKey(),
-  version: bigint("version", { mode: "number" }).notNull(),
+  ...synced(),
 });
 
 const ofGoal = () =>

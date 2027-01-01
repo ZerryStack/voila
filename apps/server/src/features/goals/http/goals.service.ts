@@ -7,10 +7,11 @@ import { BusinessLogicError, clockToken, EntityNotFoundError } from "#shared/dom
 
 const save = async (command: GoalCommand): Promise<void> => {
   const repo = inject(goalRepoToken);
+  const now = inject(clockToken).now();
   const before = await repo.find(command.goalId);
-  const after = GoalRules.apply(before, command, inject(clockToken).now());
+  const after = GoalRules.apply(before, command, now);
   if (after) await repo.save(after);
-  else if (before) await repo.remove(before.id);
+  else if (before) await repo.remove(before.id, now);
 };
 
 export const GoalsService = {

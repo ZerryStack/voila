@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "8dc302ad-72ea-4fba-848d-eba453175449",
+  "id": "e6ec9a41-5c40-48d2-a270-9194926032a6",
   "prevIds": [
     "1da049f4-edc1-49bc-8073-5a75dc77c635"
   ],
@@ -15,12 +15,6 @@
     {
       "isRlsEnabled": false,
       "name": "commands",
-      "entityType": "tables",
-      "schema": "public"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "deleted_goals",
       "entityType": "tables",
       "schema": "public"
     },
@@ -187,32 +181,6 @@
       "entityType": "columns",
       "schema": "public",
       "table": "commands"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "deleted_goals"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "version",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "deleted_goals"
     },
     {
       "type": "uuid",
@@ -548,6 +516,19 @@
       "generated": null,
       "identity": null,
       "name": "version",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "goals"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "deleted_at",
       "entityType": "columns",
       "schema": "public",
       "table": "goals"
@@ -1026,16 +1007,6 @@
       "name": "commands_pkey",
       "schema": "public",
       "table": "commands",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "name": "deleted_goals_pkey",
-      "schema": "public",
-      "table": "deleted_goals",
       "entityType": "pks"
     },
     {

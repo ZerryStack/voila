@@ -162,7 +162,9 @@ Passkeys, settings, reminders and importing are ordinary routes, because they on
 
 ### What is new
 
-`GET /api/goals?after=412` answers with the goals that changed since version 412, the IDs of those that were deleted, and the version it is now. Every `save` and `remove` takes the next number from `sync_state` with `nextVersion()`. That locks the row until the transaction ends, so versions appear in order and none can be skipped. `deleted_goals` keeps the ID of a deleted goal and nothing else.
+`GET /api/goals?after=412` answers with the goals that changed since version 412, the IDs of those that were deleted, and the version it is now. Every `save` and `remove` takes the next number from `sync_state` with `nextVersion()`. That locks the row until the transaction ends, so versions appear in order and none can be skipped. Deleting sets `deleted_at` and takes a version like any other change, so devices hear about it. Repositories leave those rows out of everything but `changes`. After 30 days, when no backup has the goal any more, `sweep` erases what was in it and keeps the row.
+
+To sync another table, spread `synced()` into its columns in `schema.ts`. That adds `version` and `deleted_at`.
 
 ## Requests
 
@@ -212,11 +214,11 @@ Most work is a service inside one feature. Code belongs in `workflows/` when it 
 
 A workflow is a plain function in `<name>.workflow.ts`. It calls feature services or ports, and a file in `functions/` triggers it. Only `functions/` knows that Netlify is the scheduler.
 
-| Workflow | Trigger | Does                                                               |
-| -------- | ------- | ------------------------------------------------------------------ |
-| `sweep`  | Daily   | Deletes expired challenges and ended sessions                      |
-| `backup` | Daily   | Saves every goal, lets go of old backups, deletes unused photos    |
-| `remind` | Daily   | Sends each device a notification about goals close to their target |
+| Workflow | Trigger | Does                                                                                |
+| -------- | ------- | ----------------------------------------------------------------------------------- |
+| `sweep`  | Daily   | Deletes expired challenges and ended sessions, and erases goals deleted 30 days ago |
+| `backup` | Daily   | Saves every goal, lets go of old backups, deletes unused photos                     |
+| `remind` | Daily   | Sends each device a notification about goals close to their target                  |
 
 Three rules:
 

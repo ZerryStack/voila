@@ -9,6 +9,7 @@ import {
 import type { Collection, Transaction } from "@tanstack/react-db";
 import type { Command, CommandId, CommandResult, CommandResults } from "@voila/types";
 import { Connection, Memory, request } from "#shared/api";
+import { createQueueOwner } from "#shared/sync/queue-owner";
 import { SyncStatus } from "#shared/sync/sync-status";
 import { Vault, VaultText } from "#shared/vault";
 
@@ -154,6 +155,7 @@ const start = (): OfflineExecutor => {
     mutationFns: { [SEND]: deliver },
     storage: adapter,
     onlineDetector: detector(),
+    leaderElection: createQueueOwner(),
     // A refusal is final. Anything else is worth another try, for as long as it takes.
     shouldRetry: (error) => !(error instanceof NonRetriableError),
   });
