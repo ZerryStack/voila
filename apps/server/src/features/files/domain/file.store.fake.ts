@@ -1,5 +1,5 @@
 import type { FileId } from "@voila/types";
-import type { FileStore } from "#features/files/domain/file-store";
+import type { FileStore } from "#features/files/domain/file.store.port";
 
 export class FakeFileStore implements FileStore {
   private readonly files = new Map<FileId, ArrayBuffer>();

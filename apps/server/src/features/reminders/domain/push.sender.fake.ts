@@ -1,6 +1,6 @@
 import type { PushMessage, PushSubscription } from "@voila/types";
-import type { PushResult, PushSender } from "#features/reminders/domain/push-sender";
-import type { PushKeys } from "#features/reminders/domain/reminder.repo";
+import type { PushResult, PushSender } from "#features/reminders/domain/push.sender.port";
+import type { PushKeys } from "#features/reminders/domain/reminder.repo.port";
 
 export class FakePushSender implements PushSender {
   readonly sent: PushMessage[] = [];

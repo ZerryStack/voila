@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { BackupSchema, FileIdSchema, type Goal, LocalDate, type LockAfter, StepId } from "@voila/types";
-import { AccessRules } from "#access.rules";
-import { BackupRules } from "#backup.rules";
-import { FileRules } from "#file.rules";
-import { GoalRules } from "#goal.rules";
+import { AccessRules } from "#rules/access.rules";
+import { BackupRules } from "#rules/backup.rules";
+import { FileRules } from "#rules/file.rules";
+import { GoalRules } from "#rules/goal.rules";
 import { createCommand } from "#testing";
 
 const now = new Date("2027-01-01T12:00:00Z");

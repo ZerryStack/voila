@@ -1,6 +1,6 @@
 import type { CommandId, CommandResult } from "@voila/types";
 import { eq } from "drizzle-orm";
-import type { CommandLog } from "#shared/commands/command-log";
+import type { CommandLog } from "#shared/commands/command.log.port";
 import { commands, currentDb } from "#shared/database";
 
 export class DrizzleCommandLog implements CommandLog {

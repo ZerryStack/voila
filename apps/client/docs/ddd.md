@@ -211,7 +211,7 @@ No component knew about the connection, and no rule was written twice.
 A goal can have 50 steps, and then the form stops offering "Add a step". It is tempting to compare two numbers in the component. But it can be said as a sentence, so it is a rule, and the server has to agree with it, so it is a shared one:
 
 ```ts
-// packages/domain/src/goal.rules.ts
+// packages/domain/src/rules/goal.rules.ts
 hasRoomForStep: (steps: readonly unknown[]): boolean => steps.length < STEP_LIMIT,
 
 // features/goals/ui/StepsEditor.tsx

@@ -2,8 +2,8 @@ import { RuleError } from "@voila/domain";
 import type { CommandResult, SubmitCommands } from "@voila/types";
 import { ZodError } from "zod";
 import { inject } from "#di";
+import { commandLogToken } from "#shared/commands/command.log.token";
 import type { CommandHandlers } from "#shared/commands/command-handlers";
-import { commandLogToken } from "#shared/commands/command-log.token";
 import { attemptWrite, write } from "#shared/database";
 import { clockToken, DomainError } from "#shared/domain";
 

@@ -1,5 +1,5 @@
 import { type LockAfter, PasskeyId } from "@voila/types";
-import type { AccessRepository } from "#features/access/domain/access.repo";
+import type { AccessRepository } from "#features/access/domain/access.repo.port";
 import type {
   Challenge,
   ChallengePurpose,
