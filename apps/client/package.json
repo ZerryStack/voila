@@ -50,7 +50,7 @@
     "#shared/lib": "./src/shared/lib/index.ts",
     "#shared/hooks": "./src/shared/hooks/index.ts",
     "#shared/toast": "./src/shared/toast/index.ts",
-    "#shared/vault": "./src/shared/vault/index.ts",
+    "#shared/device-store": "./src/shared/device-store/index.ts",
     "#shared/sync": "./src/shared/sync/index.ts",
     "#shared/ui": "./src/shared/ui/index.ts",
     "#shared/ui/*.module.css": "./src/shared/ui/*.module.css",

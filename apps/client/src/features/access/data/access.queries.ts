@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import type { AccessSettings, AccessStatus, Passkey } from "@voila/types";
+import { DeviceVisit } from "#features/access/data/device-visit";
 import type { Visit } from "#features/access/domain";
 import { Connection, queryClient, request } from "#shared/api";
-import { Vault } from "#shared/vault";
 
 const KEYS = { visit: ["access"], passkeys: ["passkeys"], settings: ["settings"] } as const;
 const LOCK_LATER = "voila:lock";
@@ -29,7 +29,7 @@ const fromServer = async (current: Visit | undefined): Promise<Visit> => {
   await PendingLock.send();
   const status = await request<AccessStatus>("GET", "/access");
   if (status.state === "signed_in") {
-    await Vault.resume();
+    if (status.locksAt) DeviceVisit.open(status.locksAt);
     return { ...status, session: "live" };
   }
   // Opened here while there was no connection. It stays open, and the person can unlock again to sync.
@@ -37,18 +37,17 @@ const fromServer = async (current: Visit | undefined): Promise<Visit> => {
     status.state === "locked" &&
     current?.state === "signed_in" &&
     current.session !== "live" &&
-    (await Vault.resume()) !== null;
+    DeviceVisit.locksAt() !== null;
   if (staysOpen) return { ...current, session: "none" };
-  await Vault.close();
+  DeviceVisit.close();
   return { ...status, session: "none" };
 };
 
-const fromDevice = async (error: unknown): Promise<Visit> => {
-  const open = await Vault.resume();
-  if (open) return { state: "signed_in", locksAt: open.locksAt.toISOString(), session: "unreachable" };
-  const known = await Vault.known();
-  const hasVault = known.length > 0;
-  if (hasVault) return { state: "locked", locksAt: null, session: "unreachable" };
+const fromDevice = (error: unknown): Visit => {
+  const locksAt = DeviceVisit.locksAt();
+  if (locksAt) return { state: "signed_in", locksAt, session: "unreachable" };
+  const wasUnlockedBefore = DeviceVisit.lockMs() !== null;
+  if (wasUnlockedBefore) return { state: "locked", locksAt: null, session: "unreachable" };
   throw error; // Nothing is kept here, so there is nothing to open.
 };
 

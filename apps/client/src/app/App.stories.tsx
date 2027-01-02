@@ -1,8 +1,11 @@
+import { addMilliseconds } from "date-fns";
 import { Routes } from "#app/Routes";
 import { Shell } from "#app/Shell";
 import { AccessGate } from "#features/access";
+import { DeviceVisit } from "#features/access/data";
+import { DeviceText } from "#shared/device-store";
+import { Clock } from "#shared/lib";
 import { ToastList } from "#shared/ui";
-import { Vault, VaultText } from "#shared/vault";
 import preview from "#storybook/preview";
 import { BUSY_YEAR, COUNTED, FINISHED, GOALS, IN_PROGRESS, MockApi, SOMEDAY } from "#testing";
 
@@ -72,9 +75,8 @@ export const Locked = meta.story({
 /** Opened with Face ID and no server: everything kept here can be read and changed. */
 const keepHere = async () => {
   const day = 24 * 60 * 60 * 1000;
-  await Vault.open("story", new Uint8Array(32).buffer, day);
-  await VaultText.set("goals", JSON.stringify({ version: 1, goals: GOALS, deleted: [] }));
-  return Vault.wipe;
+  DeviceVisit.open(addMilliseconds(Clock.now(), day).toISOString(), day);
+  await DeviceText.set("goals", JSON.stringify({ version: 1, goals: GOALS, deleted: [] }));
 };
 export const OfflineHome = meta.story({
   beforeEach: ({ msw }) => {

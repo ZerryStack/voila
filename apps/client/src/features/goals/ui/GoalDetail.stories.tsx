@@ -39,7 +39,7 @@ export const TickRefused = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByLabelText(NEXT));
     await canvas.findByText(/That step is gone/);
-    await expect(canvas.getByLabelText(NEXT)).not.toBeChecked();
+    await waitFor(() => expect(canvas.getByLabelText(NEXT)).not.toBeChecked());
   },
 });
 
@@ -71,7 +71,7 @@ export const CountRefused = meta.story({
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Add one" }));
     await canvas.findByText(/That goal isn't counted/);
-    await expect(canvas.getByRole("status")).toHaveTextContent("10of 12");
+    await waitFor(() => expect(canvas.getByRole("status")).toHaveTextContent("10of 12"));
   },
 });
 

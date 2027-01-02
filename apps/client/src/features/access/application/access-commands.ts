@@ -7,69 +7,49 @@ import {
 } from "@simplewebauthn/browser";
 import { AccessRules } from "@voila/domain";
 import type { AccessStatus, Ceremony, LockAfter, Passkey, PasskeyId } from "@voila/types";
-import { differenceInMilliseconds, parseISO } from "date-fns";
-import { AccessCache, PasskeySecret, PendingLock } from "#features/access/data";
+import { addMilliseconds } from "date-fns";
+import { AccessCache, DeviceVisit, PendingLock } from "#features/access/data";
 import { AccessEntity } from "#features/access/domain";
 import { strings } from "#features/access/language";
 import { ApiFailure, Connection, Memory, request } from "#shared/api";
 import { Clock } from "#shared/lib";
 import { attempt } from "#shared/toast";
-import { Vault, WrongKey } from "#shared/vault";
 
 const withDevice = <T>(work: () => Promise<T>): Promise<T | null> =>
   attempt(async () => {
     try {
       return await work();
     } catch (error) {
-      if (error instanceof WrongKey) throw new ApiFailure("failed", strings.t("wrongKey"));
       const wasCancelled = AccessEntity.wasCancelled(error);
       if (wasCancelled) throw new ApiFailure("failed", strings.t("cancelled"));
       throw error;
     }
   }, strings.t("failed"));
 
-const create = async (options: Ceremony) =>
-  PasskeySecret.take(
-    await startRegistration({
-      optionsJSON: PasskeySecret.ask(options) as unknown as PublicKeyCredentialCreationOptionsJSON,
-    }),
-  );
+const create = (options: Ceremony) =>
+  startRegistration({ optionsJSON: options as unknown as PublicKeyCredentialCreationOptionsJSON });
 
-const use = async (options: Ceremony) =>
-  PasskeySecret.take(
-    await startAuthentication({
-      optionsJSON: PasskeySecret.ask(options) as unknown as PublicKeyCredentialRequestOptionsJSON,
-    }),
-  );
+const use = (options: Ceremony) =>
+  startAuthentication({ optionsJSON: options as unknown as PublicKeyCredentialRequestOptionsJSON });
 
-/** The server let us in. Opens what is kept on this device with the same Face ID. */
-const enter = async (status: AccessStatus, credentialId: string, secret: ArrayBuffer | null): Promise<AccessStatus> => {
-  const { locksAt } = status;
-  const canKeep = secret !== null && locksAt !== null;
-  if (canKeep) {
-    const lockMs = differenceInMilliseconds(parseISO(locksAt), Clock.now());
-    // Being unable to keep anything here is no reason to stay out.
-    await Vault.open(credentialId, secret, lockMs).catch(() => Vault.close());
-  }
+/** The server let us in. */
+const enter = (status: AccessStatus): AccessStatus => {
+  if (status.locksAt) DeviceVisit.open(status.locksAt);
   PendingLock.clear();
   AccessCache.setVisit({ ...status, session: "live" });
   return status;
 };
 
-/** Without the server, nobody checks the passkey's signature. What counts is that only the passkey can make the key. */
-const enterOffline = async (known: string[]): Promise<AccessStatus> => {
+/**
+ * Without the server, nobody checks the passkey's signature. Face ID still has to recognize the person, which keeps out
+ * anyone who picks up a device that is already unlocked.
+ */
+const enterOffline = async (lockMs: number): Promise<AccessStatus> => {
   const challenge = btoa(crypto.randomUUID()).replaceAll("=", "");
-  const { answer, secret } = await use({
-    challenge,
-    rpId: location.hostname,
-    userVerification: "required",
-    allowCredentials: known.map((id) => ({ id, type: "public-key" })),
-  });
-  const lockMs = await Vault.lockMs(answer.id);
-  const canOpen = secret !== null && lockMs !== null;
-  if (!canOpen) throw new WrongKey();
-  const { locksAt } = await Vault.open(answer.id, secret, lockMs);
-  const status: AccessStatus = { state: "signed_in", locksAt: locksAt.toISOString() };
+  await use({ challenge, rpId: location.hostname, userVerification: "required" });
+  const locksAt = addMilliseconds(Clock.now(), lockMs).toISOString();
+  DeviceVisit.open(locksAt, lockMs);
+  const status: AccessStatus = { state: "signed_in", locksAt };
   AccessCache.setVisit({ ...status, session: "unreachable" });
   return status;
 };
@@ -89,12 +69,12 @@ const deviceName = (): string => {
 };
 
 /** The lock goes up first, so no screen is left asking for what is about to be forgotten. */
-const forget = (): Promise<void> => {
+const forget = (): void => {
   const isReachable = Connection.isReachable();
   const session = isReachable ? "none" : "unreachable";
   AccessCache.setVisit({ state: "locked", locksAt: null, session });
   Memory.forget();
-  return Vault.close();
+  DeviceVisit.close();
 };
 
 export const AccessCommands = {
@@ -103,9 +83,9 @@ export const AccessCommands = {
 
   setUp: (code: string) =>
     withDevice(async () => {
-      const { answer, secret } = await create(await request<Ceremony>("POST", "/access/setup/start", { code }));
+      const answer = await create(await request<Ceremony>("POST", "/access/setup/start", { code }));
       const body = { label: deviceName(), response: answer };
-      return enter(await request<AccessStatus>("POST", "/access/setup/finish", body), answer.id, secret);
+      return enter(await request<AccessStatus>("POST", "/access/setup/finish", body));
     }),
 
   /** Asks the server first. When it can't be reached, opens what is kept on this device instead. */
@@ -117,19 +97,19 @@ export const AccessCommands = {
       } catch (error) {
         const serverIsDown = isDown(error);
         if (!serverIsDown) throw error;
-        const known = await Vault.known();
-        const nothingHere = known.length === 0;
+        const lockMs = DeviceVisit.lockMs();
+        const nothingHere = lockMs === null;
         if (nothingHere) throw error;
-        return enterOffline(known);
+        return enterOffline(lockMs);
       }
-      const { answer, secret } = await use(options);
-      return enter(await request<AccessStatus>("POST", "/access/unlock/finish", answer), answer.id, secret);
+      const answer = await use(options);
+      return enter(await request<AccessStatus>("POST", "/access/unlock/finish", answer));
     }),
 
   /** Hides everything first. If the server can't be told now, it is told before anything else next time. */
   lock: async () => {
     PendingLock.set();
-    await forget();
+    forget();
     await PendingLock.send().catch(() => {});
   },
 
@@ -138,12 +118,12 @@ export const AccessCommands = {
     const visit = AccessCache.visit();
     const openedHere = visit?.state === "signed_in" && visit.session !== "live";
     if (openedHere) AccessCache.setVisit({ ...visit, session: "none" });
-    else void forget();
+    else forget();
   },
 
   addPasskey: () =>
     withDevice(async () => {
-      const { answer } = await create(await request<Ceremony>("POST", "/passkeys/start"));
+      const answer = await create(await request<Ceremony>("POST", "/passkeys/start"));
       const body = { label: strings.t("device.extra"), response: answer };
       const passkey = await request<Passkey>("POST", "/passkeys", body);
       await AccessCache.refreshPasskeys();
@@ -162,7 +142,7 @@ export const AccessCommands = {
       const status = await request<AccessStatus>("PUT", "/settings", { lockAfter });
       AccessCache.setSettings({ lockAfter });
       AccessCache.setVisit({ ...status, session: "live" });
-      if (status.locksAt) await Vault.setLock(AccessRules.lockMs(lockAfter), parseISO(status.locksAt));
+      if (status.locksAt) DeviceVisit.open(status.locksAt, AccessRules.lockMs(lockAfter));
       return status;
     }),
 } as const;

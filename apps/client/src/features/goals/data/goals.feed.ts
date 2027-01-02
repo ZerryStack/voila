@@ -2,8 +2,8 @@ import type { ChangeMessageOrDeleteKeyMessage, SyncConfig } from "@tanstack/reac
 import { type Goal, type GoalChanges, GoalChangesSchema, type GoalId } from "@voila/types";
 import { PendingFiles } from "#features/files";
 import { Connection, type Request } from "#shared/api";
+import { DeviceText } from "#shared/device-store";
 import { CommandQueue } from "#shared/sync";
-import { VaultText } from "#shared/vault";
 
 type Write = Parameters<SyncConfig<Goal, GoalId>["sync"]>[0];
 type State = "loading" | "ready" | "failed";
@@ -11,7 +11,7 @@ type State = "loading" | "ready" | "failed";
 const NAME = "goals";
 
 /**
- * What the server has, as far as this device knows. It starts from the copy in the vault, so there is something to show
+ * What the server has, as far as this device knows. It starts from the copy on the device, so there is something to show
  * without a connection, and then asks only for what is new.
  */
 export const createGoalsFeed = (request: Request) => {
@@ -25,7 +25,7 @@ export const createGoalsFeed = (request: Request) => {
 
   let out: Write | null = null;
   let version = 0;
-  /** Whether the vault has a copy yet. Having no goals is worth knowing too. */
+  /** Whether the device has a copy yet. Having no goals is worth knowing too. */
   let copied = false;
   const here = new Map<GoalId, Goal>();
   let pulling: Promise<void> = Promise.resolve();
@@ -71,7 +71,7 @@ export const createGoalsFeed = (request: Request) => {
     ready();
     for (const { photos } of changes.goals) for (const { id } of photos) await PendingFiles.sent(id);
     copied = true;
-    if (moved) await VaultText.set(NAME, JSON.stringify({ version, goals: [...here.values()], deleted: [] }));
+    if (moved) await DeviceText.set(NAME, JSON.stringify({ version, goals: [...here.values()], deleted: [] }));
   };
 
   /** One at a time, so that an older answer can't arrive last. */
@@ -91,7 +91,7 @@ export const createGoalsFeed = (request: Request) => {
 
   const start = async (): Promise<void> => {
     await PendingFiles.load();
-    const saved = await VaultText.get(NAME);
+    const saved = await DeviceText.get(NAME);
     const copy = saved === null ? null : GoalChangesSchema.safeParse(JSON.parse(saved));
     if (copy?.success) {
       version = copy.data.version;

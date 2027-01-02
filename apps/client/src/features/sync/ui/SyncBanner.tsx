@@ -3,10 +3,10 @@ import { type SyncNotice, SyncView } from "#features/sync/domain";
 import { strings } from "#features/sync/language";
 import styles from "#features/sync/ui/SyncBanner.module.css";
 import { useConnection } from "#shared/api";
+import { DeviceStore } from "#shared/device-store";
 import { useT } from "#shared/hooks";
 import { cn } from "#shared/lib";
 import { SyncStatus, useSyncStatus } from "#shared/sync";
-import { Vault } from "#shared/vault";
 
 /** Most changes are confirmed before anyone could read that they weren't. */
 const PATIENCE = 1500;
@@ -22,7 +22,7 @@ const words = (t: typeof strings.t, notice: SyncNotice) => {
 export const SyncBanner = ({ onUnlock }: { onUnlock: () => void }) => {
   const t = useT(strings);
   const { waiting, problems } = useSyncStatus();
-  const notice = SyncView.notice({ ...useConnection(), waiting, kept: Vault.isOpen() });
+  const notice = SyncView.notice({ ...useConnection(), waiting, kept: DeviceStore.isKept() });
   const sending = notice?.kind === "sending";
   const [slow, setSlow] = useState(false);
 
