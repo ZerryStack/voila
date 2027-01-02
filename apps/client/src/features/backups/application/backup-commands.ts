@@ -1,3 +1,4 @@
+import { BackupRules } from "@voila/domain";
 import { type Backup, BackupSchema, type GoalChanges, type ImportResult, type LocalDate } from "@voila/types";
 import { BackupFile, NotABackup, type Photos } from "#features/backups/domain";
 import { strings } from "#features/backups/language";
@@ -37,7 +38,7 @@ export const BackupCommands = {
         }
       }
       const today = Day.today();
-      const file = BackupFile.pack(BackupFile.make(goals, today), photos);
+      const file = BackupFile.pack(BackupRules.make(goals, today), photos);
       saveFile(new File([file], `voila-${today}.zip`, { type: "application/zip" }));
       return goals.length;
     }),

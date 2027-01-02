@@ -7,12 +7,12 @@ import {
   LocalDate,
   PHOTO_LIMIT,
   type SavedGoal,
+  STEP_LIMIT,
 } from "@voila/types";
 import { addDays } from "date-fns";
 import { RuleError } from "#rule.error";
 
 const ENTRY_LIMIT = 500;
-const STEP_LIMIT = 50;
 
 /** The latest day it can be anywhere on Earth. Neither side knows for sure what time the other thinks it is. */
 const checkDay = (day: LocalDate, now: Date): void => {
@@ -123,8 +123,8 @@ const change = (
     case "entry.remove":
       return { ...goal, entries: goal.entries.filter(({ id }) => id !== command.entryId) };
     case "photo.add": {
-      const isFull = goal.photos.length >= PHOTO_LIMIT;
-      if (isFull) {
+      const hasRoom = GoalRules.hasRoomForPhoto(goal);
+      if (!hasRoom) {
         throw new RuleError(`A goal can have ${PHOTO_LIMIT} photos. Remove one first.`);
       }
       // An ID starts with the time, so this is the order they were added in.
@@ -144,6 +144,10 @@ export const GoalRules = {
   isFinished: (goal: Goal): goal is FinishedGoal => goal.finishedOn !== null,
   isInProgress: (goal: Goal): boolean => !GoalRules.isFinished(goal) && !goal.someday,
   isSomeday: (goal: Goal): boolean => !GoalRules.isFinished(goal) && goal.someday,
+
+  /** Takes any list of steps, because a form counts the ones it hasn't saved yet. */
+  hasRoomForStep: (steps: readonly unknown[]): boolean => steps.length < STEP_LIMIT,
+  hasRoomForPhoto: ({ photos }: Pick<Goal, "photos">): boolean => photos.length < PHOTO_LIMIT,
 
   apply: (goal: Goal | null, command: GoalCommand, now: Date): Goal | null => {
     if (command.type === "goal.create" || command.type === "goal.logWin") {

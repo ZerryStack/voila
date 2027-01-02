@@ -1,3 +1,4 @@
+import { GoalRules } from "@voila/domain";
 import type { StepId } from "@voila/types";
 import { strings } from "#features/goals/language";
 import { useT } from "#shared/hooks";
@@ -17,6 +18,8 @@ export const newStep = (): StepDraft => ({ key: crypto.randomUUID(), id: null, t
 
 export const StepsEditor = ({ steps, onChange }: { steps: StepDraft[]; onChange: (steps: StepDraft[]) => void }) => {
   const t = useT(strings);
+  const hasRoom = GoalRules.hasRoomForStep(steps);
+
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-2 font-semibold text-base">{t("form.steps")}</legend>
@@ -48,7 +51,7 @@ export const StepsEditor = ({ steps, onChange }: { steps: StepDraft[]; onChange:
           </button>
         </div>
       ))}
-      {steps.length < 50 && (
+      {hasRoom && (
         <Button kind="quiet" className="self-start" onClick={() => onChange([...steps, newStep()])}>
           {t("form.addStep")}
         </Button>

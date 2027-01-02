@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { BackupSchema, FileIdSchema, type Goal, LocalDate, type LockAfter } from "@voila/types";
+import { BackupSchema, FileIdSchema, type Goal, LocalDate, type LockAfter, StepId } from "@voila/types";
 import { AccessRules } from "#access.rules";
 import { BackupRules } from "#backup.rules";
 import { FileRules } from "#file.rules";
@@ -52,4 +52,23 @@ test.each([
   const goal = make(over);
   const all = ["isInProgress", "isSomeday", "isFinished"] as const;
   expect(all.filter((status) => GoalRules[status](goal))).toEqual([expected]);
+});
+
+test("a backup can be read back, and holds nothing but the goals", () => {
+  const steps = [{ id: StepId(crypto.randomUUID()), text: "Buy goggles", done: true }];
+  const goal = Object.assign(make({ steps }), { version: 7 });
+  const backup = BackupRules.make([goal], LocalDate("2027-01-01"));
+  expect(BackupSchema.parse(backup)).toEqual(backup);
+  const [saved] = backup.goals;
+  expect(saved).not.toHaveProperty("id");
+  expect(saved).not.toHaveProperty("version");
+  expect(saved?.steps).toEqual([{ text: "Buy goggles", done: true }]);
+});
+
+test("there is room until the limit, and not at it", () => {
+  const photo = { id: FileRules.newId(now), width: 1, height: 1 };
+  expect(GoalRules.hasRoomForStep(Array(49).fill(null))).toBe(true);
+  expect(GoalRules.hasRoomForStep(Array(50).fill(null))).toBe(false);
+  expect(GoalRules.hasRoomForPhoto({ photos: Array(5).fill(photo) })).toBe(true);
+  expect(GoalRules.hasRoomForPhoto({ photos: Array(6).fill(photo) })).toBe(false);
 });

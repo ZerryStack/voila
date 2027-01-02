@@ -2,6 +2,7 @@ import type { LockAfter, PasskeyId } from "@voila/types";
 import { and, asc, eq, lte } from "drizzle-orm";
 import type {
   AccessRepository,
+  Challenge,
   ChallengePurpose,
   Credential,
   Owner,
@@ -60,12 +61,12 @@ export class DrizzleAccessRepository implements AccessRepository {
     await currentDb().insert(challenges).values({ challenge, purpose, expiresAt });
   }
 
-  async useChallenge(challenge: string, purpose: ChallengePurpose, now: Date): Promise<boolean> {
-    const [used] = await currentDb()
+  async takeChallenge(challenge: string, purpose: ChallengePurpose): Promise<Challenge | null> {
+    const [taken] = await currentDb()
       .delete(challenges)
       .where(and(eq(challenges.challenge, challenge), eq(challenges.purpose, purpose)))
       .returning({ expiresAt: challenges.expiresAt });
-    return used !== undefined && used.expiresAt > now;
+    return taken ?? null;
   }
 
   async createSession(session: Session): Promise<void> {

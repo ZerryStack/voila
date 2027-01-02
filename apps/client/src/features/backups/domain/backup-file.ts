@@ -1,5 +1,5 @@
 import { BackupRules } from "@voila/domain";
-import { type Backup, BackupSchema, type FileId, FileIdSchema, type Goal, type LocalDate } from "@voila/types";
+import { type Backup, BackupSchema, type FileId, FileIdSchema, type Goal } from "@voila/types";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
 export type Photos = Map<FileId, Uint8Array<ArrayBuffer>>;
@@ -20,8 +20,6 @@ const read = (bytes: Uint8Array): Backup => {
 
 /** A zip with goals.json and a folder of photos, so it is still useful if Voilà is ever gone. */
 export const BackupFile = {
-  make: (goals: readonly Goal[], savedOn: LocalDate): Backup => BackupSchema.parse({ app: "voila", savedOn, goals }),
-
   pack: (backup: Backup, photos: Photos): Uint8Array<ArrayBuffer> => {
     const files = [...photos].map(([id, image]) => [`photos/${id}.jpg`, image] as const);
     // Photos are already as small as they get.

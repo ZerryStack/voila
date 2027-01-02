@@ -1,5 +1,6 @@
 import type { LockAfter, PasskeyId } from "@voila/types";
 import type {
+  Challenge,
   ChallengePurpose,
   Credential,
   Owner,
@@ -23,8 +24,8 @@ export interface AccessRepository {
   removePasskey(id: PasskeyId): Promise<boolean>;
 
   saveChallenge(challenge: string, purpose: ChallengePurpose, expiresAt: Date): Promise<void>;
-  /** Deletes the challenge and says whether it was good. It can only ever say yes once. */
-  useChallenge(challenge: string, purpose: ChallengePurpose, now: Date): Promise<boolean>;
+  /** Deletes the challenge and returns it, so it can only ever be had once. Whether it is still good is a rule. */
+  takeChallenge(challenge: string, purpose: ChallengePurpose): Promise<Challenge | null>;
 
   createSession(session: Session): Promise<void>;
   findSession(tokenHash: string): Promise<Session | null>;

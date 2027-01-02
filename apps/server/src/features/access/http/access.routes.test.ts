@@ -193,3 +193,11 @@ test("the only passkey stays, and removing one ends its sessions", async () => {
   expect((await send("GET", "/goals")).status).toBe(401);
   expect((await unlock("backup")).status).toBe(200);
 });
+
+test("an answer that comes too late is refused", async () => {
+  await setUp();
+  const { body } = await send("POST", "/access/unlock/start");
+  fakes.clock.time = addMinutes(fakes.clock.now(), 5);
+  const late = await send("POST", "/access/unlock/finish", FakePasskeyVerifier.answer(body, "phone"));
+  expect([late.status, late.body.message]).toEqual([409, "That took too long. Try again."]);
+});

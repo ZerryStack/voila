@@ -1,8 +1,7 @@
-import { BackupRules } from "@voila/domain";
+import { BackupRules, GoalRules } from "@voila/domain";
 import type { Goal, Photo } from "@voila/types";
 import { useEffect, useRef, useState } from "react";
 import { GoalCommands } from "#features/goals/application";
-import { PhotoInfo } from "#features/goals/domain";
 import { strings } from "#features/goals/language";
 import { GoalPhoto } from "#features/goals/ui/GoalPhoto";
 import { useT } from "#shared/hooks";
@@ -34,7 +33,7 @@ export const PhotoGallery = ({ goal }: { goal: Goal }) => {
   };
 
   const several = photos.length > 1;
-  const hasRoom = PhotoInfo.hasRoom(photos);
+  const hasRoom = GoalRules.hasRoomForPhoto(goal);
 
   return (
     <section className="flex flex-col gap-3">
