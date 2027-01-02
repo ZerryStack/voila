@@ -1,9 +1,9 @@
 import { strings } from "#features/sync/language";
+import { DeviceStore } from "#shared/device-store";
 import { useT } from "#shared/hooks";
-import { Vault } from "#shared/vault";
 
 /** Whether this device could be opened without a connection. */
-export const OfflineSettings = ({ kept = Vault.isOpen() }: { kept?: boolean }) => {
+export const OfflineSettings = ({ kept = DeviceStore.isKept() }: { kept?: boolean }) => {
   const t = useT(strings);
   return (
     <section>

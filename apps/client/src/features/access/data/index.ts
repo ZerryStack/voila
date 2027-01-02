@@ -5,4 +5,4 @@ export {
   usePasskeys,
   useVisit,
 } from "#features/access/data/access.queries";
-export { PasskeySecret } from "#features/access/data/passkey-secret";
+export { DeviceVisit } from "#features/access/data/device-visit";

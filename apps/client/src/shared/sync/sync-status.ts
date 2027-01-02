@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
-import { VaultText } from "#shared/vault";
+import { DeviceText } from "#shared/device-store";
 
 /** A change the server wouldn't make. It stays on screen until the person has seen it. */
 const ProblemSchema = z.object({ id: z.string(), about: z.string(), message: z.string() });
@@ -22,7 +22,7 @@ const set = (change: Partial<Status>): void => {
 };
 const setProblems = (problems: Problem[]): Promise<void> => {
   set({ problems });
-  return VaultText.set(PROBLEMS, JSON.stringify(problems));
+  return DeviceText.set(PROBLEMS, JSON.stringify(problems));
 };
 
 export const SyncStatus = {
@@ -36,7 +36,7 @@ export const SyncStatus = {
   dismiss: (id: string): Promise<void> => setProblems(status.problems.filter((problem) => problem.id !== id)),
 
   load: async (): Promise<void> => {
-    const saved = z.array(ProblemSchema).safeParse(JSON.parse((await VaultText.get(PROBLEMS)) ?? "[]"));
+    const saved = z.array(ProblemSchema).safeParse(JSON.parse((await DeviceText.get(PROBLEMS)) ?? "[]"));
     set({ problems: saved.success ? saved.data : [] });
   },
   clear: (): void => set(NONE),

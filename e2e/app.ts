@@ -19,7 +19,6 @@ const giveFaceId = async (context: BrowserContext, page: Page): Promise<void> =>
       hasUserVerification: true,
       isUserVerified: true,
       automaticPresenceSimulation: true,
-      hasPrf: true,
     },
   });
 };

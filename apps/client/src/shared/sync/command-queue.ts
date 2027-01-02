@@ -9,9 +9,9 @@ import {
 import type { Collection, Transaction } from "@tanstack/react-db";
 import type { Command, CommandId, CommandResult, CommandResults } from "@voila/types";
 import { Connection, Memory, request } from "#shared/api";
+import { DeviceStore, DeviceText } from "#shared/device-store";
 import { createQueueOwner } from "#shared/sync/queue-owner";
 import { SyncStatus } from "#shared/sync/sync-status";
-import { Vault, VaultText } from "#shared/vault";
 
 /** What a feature hands in so that its commands can be shown at once and sent later. The server has its counterpart. */
 export interface CommandTarget<C extends Command = Command> {
@@ -45,7 +45,7 @@ const targetOf = (command: Command): CommandTarget => {
   return target;
 };
 
-/** Keeps the queue in the vault, and counts what is in it. */
+/** Keeps the queue on the device, and counts what is in it. */
 const storage = (): { adapter: StorageAdapter; close: () => void } => {
   const rows = new Set<string>();
   let closed = false;
@@ -56,30 +56,30 @@ const storage = (): { adapter: StorageAdapter; close: () => void } => {
   const adapter: StorageAdapter = {
     get: async (key) => {
       check();
-      return VaultText.get(OUTBOX + key);
+      return DeviceText.get(OUTBOX + key);
     },
     set: async (key, value) => {
       check();
-      await VaultText.set(OUTBOX + key, value);
+      await DeviceText.set(OUTBOX + key, value);
       rows.add(key);
       count();
     },
     delete: async (key) => {
       check();
-      await Vault.delete(OUTBOX + key);
+      await DeviceStore.delete(OUTBOX + key);
       rows.delete(key);
       count();
     },
     keys: async () => {
       check();
-      const keys = (await Vault.names(OUTBOX)).map((name) => name.slice(OUTBOX.length));
+      const keys = (await DeviceStore.names(OUTBOX)).map((name) => name.slice(OUTBOX.length));
       for (const key of keys) rows.add(key);
       count();
       return keys;
     },
     clear: async () => {
       check();
-      for (const name of await Vault.names(OUTBOX)) await Vault.delete(name);
+      for (const name of await DeviceStore.names(OUTBOX)) await DeviceStore.delete(name);
       rows.clear();
       count();
     },
@@ -205,7 +205,7 @@ export const CommandQueue = {
     void Promise.resolve(transaction.commit()).catch(() => {});
   },
 
-  /** On locking. What is waiting stays in the vault, and nothing stays on the page. */
+  /** On locking. What is waiting stays on the device, and nothing stays on the page. */
   stop: (): void => {
     running?.stop();
     running = null;

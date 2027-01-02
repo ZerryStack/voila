@@ -60,13 +60,13 @@ A new feature is always built in this order, by a person or by a model:
 
 The server's document explains the [words that both share](../../server/docs/ddd.md#the-ideas): entity, value object, rule, port, command and feature slice. The client adds these:
 
-| Word           | Meaning                                                                            | Here              |
-| -------------- | ---------------------------------------------------------------------------------- | ----------------- |
-| **View model** | The shape one screen needs, worked out from goals. It is data, so it can be tested | `StackView.build` |
-| **Collection** | Everything of one kind that this device knows about, kept current for every screen | `goalsCollection` |
-| **Feed**       | How that collection is filled: from the vault first, then from the server          | `goalsFeed`       |
-| **Queue**      | Commands that are done here and not yet sent                                       | `CommandQueue`    |
-| **Vault**      | The sealed copy on this device, which only the passkey can open                    | `Vault`           |
+| Word             | Meaning                                                                            | Here              |
+| ---------------- | ---------------------------------------------------------------------------------- | ----------------- |
+| **View model**   | The shape one screen needs, worked out from goals. It is data, so it can be tested | `StackView.build` |
+| **Collection**   | Everything of one kind that this device knows about, kept current for every screen | `goalsCollection` |
+| **Feed**         | How that collection is filled: from the device first, then from the server         | `goalsFeed`       |
+| **Queue**        | Commands that are done here and not yet sent                                       | `CommandQueue`    |
+| **Device store** | The copy on this device, and work that hasn't been sent                            | `DeviceStore`     |
 
 On the server, the domain is surrounded by HTTP and SQL. Here it is surrounded by React and the network, and the law is the same: the middle knows nothing about the outside.
 
@@ -152,7 +152,7 @@ Pass the year or the time in as an argument. Anything that needs "today" reads i
 
 ### `data/`: reading and caching
 
-- **Feeds** (`goals.feed.ts`): what the server has, as far as this device knows. It starts from the copy in the vault, then asks for what is new since that version, and again whenever the connection is back.
+- **Feeds** (`goals.feed.ts`): what the server has, as far as this device knows. It starts from the copy on the device, then asks for what is new since that version, and again whenever the connection is back.
 - **Stores** (`goals.store.ts`): the TanStack DB collection the app uses, filled by the feed. It also registers with the command queue, which is how the feature says what its commands look like on screen.
 - **Query hooks** (`goals.queries.ts`): `useGoals()` is a live query over the collection.
 
@@ -177,7 +177,7 @@ A command:
 - reports its own failure through `attempt`, and returns `null` so the caller knows to keep the form open;
 - returns only what the caller needs in order to decide what happens next.
 
-Nothing waits for the server. `CommandQueue.submit` runs the command through `GoalRules`, shows the result, keeps it in the vault and sends it when it can. So a command that returns a goal means "done on this device". What isn't on the server yet is always visible in the banner, and a change the server refuses is taken back and explained there until it is dismissed.
+Nothing waits for the server. `CommandQueue.submit` runs the command through `GoalRules`, shows the result, keeps it on the device and sends it when it can. So a command that returns a goal means "done on this device". What isn't on the server yet is always visible in the banner, and a change the server refuses is taken back and explained there until it is dismissed.
 
 Commands that need a connection anyway, such as adding a passkey or importing a file, call `request()` directly.
 
@@ -200,7 +200,7 @@ A goal counts to 12 books. The person taps +1 on a train, with no connection.
 1. **`ui/`** The button calls `GoalCommands.count(goal.id, 1)`. It decides nothing.
 2. **`application/`** `submit` makes the command `{ type: "goal.count", by: 1 }` with an ID of its own, and checks it with the schema the server will use.
 3. **`shared/sync`** The queue asks the feature what the command does. `goals.store.ts` answers by running `GoalRules.apply`.
-4. **`data/`** The collection changes, so every screen that shows the goal does too. The command is sealed in the vault.
+4. **`data/`** The collection changes, so every screen that shows the goal does too. The command is stored on the device.
 5. **`domain/`** `GoalEntity.progress(goal)` says how far along it is, and the component draws that.
 6. **Later**, the connection is back. The queue sends the command, the server runs the same `GoalRules.apply` on the goal as it has it, and the feed brings back the result. If an iPad counted one too, both count.
 
@@ -227,20 +227,20 @@ The component asks and shows the answer. If only the client had cared, the rule 
 - **Any 401 locks the app.** `shared/api` announces it, and `access` puts up the lock and then clears everything in memory. No other feature handles 401.
 - **The lock goes up before memory is cleared.** Clearing what a screen is still reading leaves that screen where it is. A query that must survive, which is only the access status, says so with `meta: { keep: true }`.
 - **The app locks itself on time.** `access` knows when the session ends and locks then. It checks again when the page becomes visible, because iPhones pause timers in the background.
-- **What is kept here is sealed.** See below. Nothing readable is written to `localStorage`, IndexedDB or a service worker cache.
+- **What is kept here is plain.** It is in IndexedDB, protected by the device's own lock like everything else on it. Encrypting it would only help against someone holding the unlocked device, and it takes a kind of passkey that not everyone has.
 - **The gate is a convenience.** The server's session check is what protects the data. The JavaScript is public, so nothing secret goes in it, including anything in a `VITE_` variable.
 
 Only `access/application` imports `@simplewebauthn/browser`.
 
 ## Working offline
 
-**The vault** (`#shared/vault`) is what Voilà keeps on a device: the goals, the commands that haven't been sent, and photos on their way. It is encrypted with a key that the passkey makes during Face ID (the WebAuthn PRF extension), and the key can't be read by any script. Locking deletes the key. Opening the app offline is the same Face ID, and a passkey that can't make the key can't open the vault.
+**The device store** (`#shared/device-store`) is what Voilà keeps on a device: the goals, the commands that haven't been sent, and photos on their way. Opening the app offline still asks for Face ID. Nobody can check the signature then, so this keeps the screen private and is no protection for what is stored.
 
-- Not every passkey can make a key. Then there is no vault, everything works while there is a connection, and unsent changes last only as long as the page. The banner says so.
-- Between unlocking and locking, the key itself stays in IndexedDB so that a reload doesn't ask again. The browser won't hand it out, and it is deleted at the same time the session ends.
+- `DeviceVisit`, in `access/data`, remembers how long a visit lasts and when this one ends. That is how the app locks on time without the server.
+- A private window may refuse to store anything. Then everything works while there is a connection, and unsent changes last only as long as the page. The banner says so.
 - If the server can't be told about a lock, it is told before anything else next time.
 
-**The queue** (`#shared/sync`) is `@tanstack/offline-transactions` with the vault as its storage. It sends one batch at a time, in order, and tries again for as long as it takes. A change is on screen a few milliseconds before it is in the vault, because browsers only store things in the background. A page killed within that moment loses it. Only one tab can keep a queue. Another tab works, but needs a connection until the first one closes and it takes over.
+**The queue** (`#shared/sync`) is `@tanstack/offline-transactions` with the device store as its storage. It sends one batch at a time, in order, and tries again for as long as it takes. A change is on screen a few milliseconds before it is stored, because browsers only store things in the background. A page killed within that moment loses it. Only one tab can keep a queue. Another tab works, but needs a connection until the first one closes and it takes over.
 
 **The service worker** (`src/service-worker/sw.js`) opens the app without a connection. The page itself always comes from the network when it can, so a new version shows up at once. It never touches `/api`.
 
@@ -385,15 +385,15 @@ export const Refused = meta.story({
 
 ## Decisions
 
-| Decision                                            | Instead of                          | Because                                                                           | What it costs                                                      |
-| --------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Every goal is loaded, and screens work out the rest | A request for each screen           | One person's goals are few. Every screen works offline and they always agree      | The first visit loads everything                                   |
-| The client runs the server's rules                  | Waiting for the server              | It works offline, and a tap shows at once                                         | A device with an old version may show what the server then refuses |
-| Commands are plain functions                        | Hooks for actions                   | A button, a form and a shortcut can all call one                                  | They reach the collection as a module, not through React           |
-| View models return data                             | Working it out while rendering      | A year with sixty goals is a test about numbers                                   | One more file for a screen                                         |
-| The copy on the device is encrypted by the passkey  | Plain IndexedDB, or keeping nothing | What is kept is as private as what is on the server                               | Not every passkey can do it, and then nothing is kept              |
-| MSW in Storybook, with the real rules behind it     | Mocking hooks or commands           | Stories run the same code as the app, errors and refusals included                | The stand-in server has to keep up with the real one               |
-| No dependency injection                             | The server's container              | There is one of everything in a browser. MSW and `Clock` cover what tests replace | Tests share modules, so they have to reset them                    |
+| Decision                                            | Instead of                     | Because                                                                           | What it costs                                                      |
+| --------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Every goal is loaded, and screens work out the rest | A request for each screen      | One person's goals are few. Every screen works offline and they always agree      | The first visit loads everything                                   |
+| The client runs the server's rules                  | Waiting for the server         | It works offline, and a tap shows at once                                         | A device with an old version may show what the server then refuses |
+| Commands are plain functions                        | Hooks for actions              | A button, a form and a shortcut can all call one                                  | They reach the collection as a module, not through React           |
+| View models return data                             | Working it out while rendering | A year with sixty goals is a test about numbers                                   | One more file for a screen                                         |
+| The copy on the device is plain                     | Encrypting it with the passkey | It works with every passkey, and the device has its own lock                      | Someone with the unlocked device and the right tools could read it |
+| MSW in Storybook, with the real rules behind it     | Mocking hooks or commands      | Stories run the same code as the app, errors and refusals included                | The stand-in server has to keep up with the real one               |
+| No dependency injection                             | The server's container         | There is one of everything in a browser. MSW and `Clock` cover what tests replace | Tests share modules, so they have to reset them                    |
 
 ## What we leave out
 

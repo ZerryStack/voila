@@ -2,7 +2,7 @@ import { FileRules } from "@voila/domain";
 import { FileId } from "@voila/types";
 import { FileAddress } from "#features/files/domain";
 import { Memory, request } from "#shared/api";
-import { Vault } from "#shared/vault";
+import { DeviceStore } from "#shared/device-store";
 
 /** From when photos were the only files. Changing it would lose the ones still waiting on a device. */
 const PREFIX = "photo/";
@@ -20,12 +20,12 @@ export const PendingFiles = {
   address: (id: FileId): string => addresses.get(id) ?? FileAddress.of(id),
 
   keep: async (id: FileId, file: Blob): Promise<void> => {
-    await Vault.set(PREFIX + id, new Uint8Array(await file.arrayBuffer()));
+    await DeviceStore.set(PREFIX + id, new Uint8Array(await file.arrayBuffer()));
     show(id, file);
   },
 
   /** The file, if it is still waiting here. */
-  read: (id: FileId): Promise<Uint8Array<ArrayBuffer> | null> => Vault.get(PREFIX + id),
+  read: (id: FileId): Promise<Uint8Array<ArrayBuffer> | null> => DeviceStore.get(PREFIX + id),
 
   /** Sends the file, then lets go of the stored copy. Sending it twice does no harm. */
   send: async (id: FileId): Promise<void> => {
@@ -34,11 +34,11 @@ export const PendingFiles = {
   },
 
   /** Called once something on the server points to it, which is when the server keeps it. */
-  sent: (id: FileId): Promise<void> => Vault.delete(PREFIX + id),
+  sent: (id: FileId): Promise<void> => DeviceStore.delete(PREFIX + id),
 
   /** After a restart, so waiting files can be opened again. */
   load: async (): Promise<void> => {
-    for (const name of await Vault.names(PREFIX)) {
+    for (const name of await DeviceStore.names(PREFIX)) {
       const id = FileId(name.slice(PREFIX.length));
       const bytes = await PendingFiles.read(id);
       const isNew = bytes !== null && !addresses.has(id);

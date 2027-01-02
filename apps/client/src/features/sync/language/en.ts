@@ -15,7 +15,7 @@ export const en = {
   dismiss: "OK",
   settings: {
     title: "Without a connection",
-    on: "Your goals are kept on this device, encrypted. Face ID opens them, and changes you make sync when you're back online.",
-    off: "Nothing is kept on this device yet. Lock Voilà and unlock it once. If this stays, the passkey you use can't do it.",
+    on: "Your goals are kept on this device. Face ID opens them, and changes you make sync when you're back online.",
+    off: "This browser won't keep anything, which is usual in a private window. Changes last as long as the page does.",
   },
 } as const;

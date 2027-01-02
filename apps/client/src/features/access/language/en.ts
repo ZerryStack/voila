@@ -7,7 +7,6 @@ export const en = {
   failed: "Your device couldn't do that. Try again.",
   offline: "Voilà can't reach its server.",
   openOffline: "You're offline. Face ID opens the goals kept on this device.",
-  wrongKey: "That passkey can't open what's kept on this device. Try the one you unlock with.",
   retry: "Try again",
   setup: {
     title: "Make it yours",

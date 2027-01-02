@@ -71,9 +71,9 @@ DELETE FROM owner;
 
 ## Without a connection
 
-Voilà opens with Face ID and works offline. What you change is kept on the device, encrypted, and syncs when you're back online and Voilà is open. Add it to your Home Screen on an iPhone or iPad: Safari clears a site's storage after a week without a visit, and apps on the Home Screen are spared.
+Voilà opens with Face ID and works offline. What you change is kept on the device and syncs when you're back online and Voilà is open. Add it to your Home Screen on an iPhone or iPad: Safari clears a site's storage after a week without a visit, and apps on the Home Screen are spared.
 
-This needs a passkey that can make an encryption key, such as one in iCloud Keychain on iOS 18 or later. **Settings** says whether yours can. Photos you haven't just added, passkeys, reminders and backups need a connection.
+The copy on the device isn't encrypted by Voilà: the device's own passcode is what protects it. Photos you haven't just added, passkeys, reminders and backups need a connection.
 
 `bun run dev` has no service worker. To try this locally, run `bun run build` and then `bun run --cwd apps/client preview` beside `bun run dev:api`.
 
