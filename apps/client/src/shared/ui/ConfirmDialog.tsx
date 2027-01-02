@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from "react";
-import { cn } from "#shared/lib";
 import { Button } from "#shared/ui/Button";
+import styles from "#shared/ui/ConfirmDialog.module.css";
 
 interface Props {
   open: boolean;
@@ -23,12 +23,7 @@ export const ConfirmDialog = ({ open, title, text, confirm, cancel, kind = "dang
   }, [open]);
 
   return (
-    <dialog
-      ref={dialog}
-      onClose={onCancel}
-      aria-labelledby={heading}
-      className="m-auto w-[min(26rem,calc(100vw-3rem))] rounded-3xl bg-white p-6 text-ink backdrop:bg-pine-deep/60"
-    >
+    <dialog ref={dialog} onClose={onCancel} aria-labelledby={heading} className={styles.dialog}>
       <h2 id={heading} className="font-bold font-display text-2xl">
         {title}
       </h2>
@@ -38,10 +33,8 @@ export const ConfirmDialog = ({ open, title, text, confirm, cancel, kind = "dang
           {cancel}
         </Button>
         <Button
-          className={cn(
-            "min-h-12 flex-1 px-4 text-base",
-            kind === "danger" && "bg-danger text-white hover:bg-[#8a3017]",
-          )}
+          kind={kind === "danger" ? "destroy" : "primary"}
+          className="min-h-12 flex-1 px-4 text-base"
           onClick={onConfirm}
         >
           {confirm}

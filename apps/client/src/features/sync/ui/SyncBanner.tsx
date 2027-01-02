@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { type SyncNotice, SyncView } from "#features/sync/domain";
 import { strings } from "#features/sync/language";
+import styles from "#features/sync/ui/SyncBanner.module.css";
 import { useConnection } from "#shared/api";
 import { useT } from "#shared/hooks";
+import { cn } from "#shared/lib";
 import { SyncStatus, useSyncStatus } from "#shared/sync";
 import { Vault } from "#shared/vault";
 
 /** Most changes are confirmed before anyone could read that they weren't. */
 const PATIENCE = 1500;
-
-const ACTION = "flex min-h-11 shrink-0 items-center rounded-full px-4 font-semibold text-base hover:underline";
 
 const words = (t: typeof strings.t, notice: SyncNotice) => {
   const count = notice.waiting;
@@ -38,22 +38,22 @@ export const SyncBanner = ({ onUnlock }: { onUnlock: () => void }) => {
   return (
     <section aria-label={t("label")} className="contents">
       {problems.map(({ id, about, message }) => (
-        <div key={id} role="alert" className="flex items-center gap-3 bg-danger py-2 pr-2 pl-6 text-white">
+        <div key={id} role="alert" className={cn(styles.banner, styles.problem)}>
           <p className="min-w-0 flex-1 break-words text-base">
             <strong className="font-semibold">{about ? t("problemAbout", { about }) : t("problem")}.</strong> {message}
           </p>
-          <button type="button" className={ACTION} onClick={() => void SyncStatus.dismiss(id)}>
+          <button type="button" className={styles.action} onClick={() => void SyncStatus.dismiss(id)}>
             {t("dismiss")}
           </button>
         </div>
       ))}
       {showNotice && (
-        <div role="status" className="flex min-h-11 items-center gap-3 bg-pine-deep py-1.5 pr-2 pl-6 text-white">
+        <div role="status" className={cn(styles.banner, styles.notice)}>
           <p className="min-w-0 flex-1 text-sm">
             {words(t, notice)} {notice.keepOpen && t("keepOpen")}
           </p>
           {notice.kind === "unlock" && (
-            <button type="button" className={`${ACTION} text-lichen`} onClick={onUnlock}>
+            <button type="button" className={styles.action} onClick={onUnlock}>
               {t("unlockAction")}
             </button>
           )}

@@ -1,0 +1,36 @@
+@layer components {
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+    font-weight: 600;
+  }
+
+  .box {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 0.875rem;
+    border: 1.5px solid var(--color-edge);
+    border-radius: var(--radius-2xl);
+    background: var(--color-white);
+    color: var(--color-ink);
+    font-weight: 400;
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    appearance: none;
+
+    &::placeholder {
+      color: var(--color-muted);
+    }
+  }
+
+  .line {
+    height: 3.25rem;
+  }
+
+  .lines {
+    padding-block: 0.75rem;
+    resize: none;
+  }
+}

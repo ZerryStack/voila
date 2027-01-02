@@ -1,7 +1,5 @@
 import { type ClassValue, clsx } from "clsx";
-import { extendTailwindMerge } from "tailwind-merge";
-
-const merge = extendTailwindMerge({ extend: { theme: { radius: ["stone-a", "stone-b"] } } });
+import { twMerge } from "tailwind-merge";
 
 /** Joins class names. When two set the same thing, the later one wins. */
-export const cn = (...values: ClassValue[]): string => merge(clsx(values));
+export const cn = (...values: ClassValue[]): string => twMerge(clsx(values));

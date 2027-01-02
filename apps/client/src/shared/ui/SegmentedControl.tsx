@@ -1,4 +1,5 @@
 import { cn } from "#shared/lib";
+import styles from "#shared/ui/SegmentedControl.module.css";
 
 interface Props<T extends string> {
   label: string;
@@ -8,16 +9,10 @@ interface Props<T extends string> {
 }
 
 export const SegmentedControl = <T extends string>({ label, value, options, onChange }: Props<T>) => (
-  <fieldset className="flex gap-1 rounded-2xl bg-fog p-1">
+  <fieldset className={styles.options}>
     <legend className="sr-only">{label}</legend>
     {options.map((option) => (
-      <label
-        key={option.value}
-        className={cn(
-          "flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-xl px-2 text-center font-semibold text-base has-focus-visible:outline-3 has-focus-visible:outline-edge",
-          option.value === value && "bg-pine text-white",
-        )}
-      >
+      <label key={option.value} className={cn(styles.option, option.value === value && styles.chosen)}>
         <input
           type="radio"
           className="sr-only"

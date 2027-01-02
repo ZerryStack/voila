@@ -1,0 +1,39 @@
+@layer components {
+  .screen {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: 2.5rem 1.5rem 2.25rem;
+    background: var(--color-pine);
+    color: var(--color-white);
+  }
+
+  /* The new stone waits above the pile, and drops onto it when the goal is done. */
+  .waiting {
+    margin-bottom: 2rem;
+  }
+
+  .landed {
+    animation: drop 0.45s cubic-bezier(0.3, 0, 0.7, 1);
+  }
+
+  @keyframes drop {
+    from {
+      transform: translateY(-2.5rem);
+    }
+  }
+
+  .ground {
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--color-pine-deep);
+  }
+
+  /* Photos are easier to see on a light card. */
+  .photos {
+    padding: 1rem;
+    border-radius: var(--radius-3xl);
+    background: var(--color-mist);
+    color: var(--color-ink);
+  }
+}

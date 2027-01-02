@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import { AreaInfo, GoalPhoto } from "#features/goals";
 import { TimelineView } from "#features/timeline/domain";
 import { strings } from "#features/timeline/language";
+import styles from "#features/timeline/ui/Timeline.module.css";
 import { useT } from "#shared/hooks";
 import { cn, Day } from "#shared/lib";
 import { Screen, Stone, TextInput } from "#shared/ui";
@@ -36,10 +37,7 @@ export const Timeline = ({ goals }: { goals: readonly Goal[] }) => {
               type="button"
               aria-pressed={option === area}
               onClick={() => setArea(option === area ? null : option)}
-              className={cn(
-                "min-h-11 rounded-full border-2 border-line px-4 font-medium text-sm hover:border-edge",
-                option === area && ["border-ink", AreaInfo.color(option)],
-              )}
+              className={cn(styles.area, option === area && AreaInfo.color(option))}
             >
               {AreaInfo.label(option)}
             </button>
@@ -55,7 +53,7 @@ export const Timeline = ({ goals }: { goals: readonly Goal[] }) => {
             aria-label={t("year")}
             value={year ?? ""}
             onChange={(event) => setYear(event.target.value ? Number(event.target.value) : null)}
-            className="h-11 rounded-full border-2 border-line bg-white px-4 font-medium text-base"
+            className={styles.year}
           >
             <option value="">{t("allYears")}</option>
             {choices.years.map((option) => (
@@ -73,23 +71,17 @@ export const Timeline = ({ goals }: { goals: readonly Goal[] }) => {
           <ul>
             {inYear.map((goal) => (
               <li key={goal.id} className="border-line border-b">
-                <Link href={`/goals/${goal.id}`} className="group flex items-start gap-3.5 py-3.5">
+                <Link href={`/goals/${goal.id}`} className={styles.goal}>
                   <Stone className={cn("h-11 w-16", AreaInfo.color(goal.area))}>
                     <span className="font-semibold text-sm">{Day.short(goal.finishedOn)}</span>
                   </Stone>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="break-words font-semibold text-base group-hover:underline">{goal.title}</span>
+                    <span className={styles.title}>{goal.title}</span>
                     <span className="line-clamp-2 break-words text-muted text-sm leading-snug">
                       {goal.note || AreaInfo.label(goal.area)}
                     </span>
                   </span>
-                  {goal.photos[0] && (
-                    <GoalPhoto
-                      photo={goal.photos[0]}
-                      alt=""
-                      className="size-14 shrink-0 rounded-xl bg-fog object-cover"
-                    />
-                  )}
+                  {goal.photos[0] && <GoalPhoto photo={goal.photos[0]} alt="" className={styles.photo} />}
                 </Link>
               </li>
             ))}

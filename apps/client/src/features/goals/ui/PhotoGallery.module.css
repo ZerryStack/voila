@@ -1,0 +1,59 @@
+@layer components {
+  .photo {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    border-radius: var(--radius-2xl);
+    background: var(--color-fog);
+  }
+
+  .add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.5rem;
+    padding-inline: 1rem;
+    border: 2px dashed var(--color-edge);
+    border-radius: var(--radius-2xl);
+    font-weight: 600;
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-fog);
+      }
+    }
+
+    /* The input inside can't be seen, so its focus shows here. */
+    &:has(:focus-visible) {
+      outline: 3px solid var(--color-edge);
+    }
+  }
+
+  .adding {
+    opacity: 0.6;
+  }
+
+  /* The whole screen, for one photo. */
+  .viewer {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    background: var(--color-pine-deep);
+    color: var(--color-white);
+
+    &::backdrop {
+      background: var(--color-pine-deep);
+    }
+  }
+
+  /* Clear of the camera and the line at the bottom of a phone. */
+  .frame {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  }
+}

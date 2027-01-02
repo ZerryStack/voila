@@ -1,0 +1,76 @@
+@layer components {
+  .button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    min-height: 3.5rem;
+    padding-inline: 1.75rem;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: var(--text-lg);
+    line-height: var(--text-lg--line-height);
+    text-align: center;
+    transition: background-color 150ms var(--ease-in-out);
+
+    &:disabled {
+      opacity: 0.6;
+    }
+  }
+
+  .primary {
+    background: var(--color-lichen);
+    color: var(--color-ink);
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-lichen-deep);
+      }
+    }
+  }
+
+  .destroy {
+    background: var(--color-danger);
+    color: var(--color-white);
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-danger-deep);
+      }
+    }
+  }
+
+  .outline {
+    border: 2px solid currentcolor;
+
+    @media (hover: hover) {
+      &:hover {
+        background: color-mix(in oklab, var(--color-fog) 40%, transparent);
+      }
+    }
+  }
+
+  /* Only words, like a link. */
+  .quiet,
+  .danger {
+    min-height: 2.75rem;
+    padding-inline: 0;
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+
+    @media (hover: hover) {
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .quiet {
+    color: var(--color-pine);
+  }
+
+  .danger {
+    color: var(--color-danger);
+  }
+}

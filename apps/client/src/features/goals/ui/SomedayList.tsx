@@ -2,6 +2,7 @@ import type { Goal } from "@voila/types";
 import { Link } from "wouter";
 import { AreaInfo, GoalEntity } from "#features/goals/domain";
 import { strings } from "#features/goals/language";
+import styles from "#features/goals/ui/SomedayList.module.css";
 import { useT } from "#shared/hooks";
 import { cn } from "#shared/lib";
 import { Stone } from "#shared/ui";
@@ -18,9 +19,9 @@ export const SomedayList = ({ goals }: { goals: readonly Goal[] }) => {
       <ul>
         {ideas.map((goal) => (
           <li key={goal.id} className="border-line border-b">
-            <Link href={`/goals/${goal.id}`} className="group flex min-h-13 items-center gap-3.5 py-2">
+            <Link href={`/goals/${goal.id}`} className={styles.goal}>
               <Stone className={cn("h-5 w-7", AreaInfo.color(goal.area))} />
-              <span className="min-w-0 truncate text-base group-hover:underline">{goal.title}</span>
+              <span className={styles.title}>{goal.title}</span>
             </Link>
           </li>
         ))}

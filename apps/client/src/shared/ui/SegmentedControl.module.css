@@ -1,0 +1,32 @@
+@layer components {
+  .options {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: var(--radius-2xl);
+    background: var(--color-fog);
+  }
+
+  .option {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    border-radius: var(--radius-xl);
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+
+    /* The input inside can't be seen, so its focus shows here. */
+    &:has(:focus-visible) {
+      outline: 3px solid var(--color-edge);
+    }
+  }
+
+  .chosen {
+    background: var(--color-pine);
+    color: var(--color-white);
+  }
+}

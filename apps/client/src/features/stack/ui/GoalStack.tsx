@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { AreaInfo } from "#features/goals";
 import { StackView } from "#features/stack/domain";
 import { strings } from "#features/stack/language";
+import styles from "#features/stack/ui/GoalStack.module.css";
 import { useT } from "#shared/hooks";
 import { cn, Day } from "#shared/lib";
 import { ButtonLink, Stone } from "#shared/ui";
@@ -12,7 +13,7 @@ export const GoalStack = ({ goals, year }: { goals: readonly Goal[]; year: numbe
   const t = useT(strings);
   const { stones, hidden, total } = StackView.build(goals, year);
   return (
-    <section className="flex min-w-0 flex-1 flex-col bg-pine px-6 pt-11 text-white">
+    <section className={styles.scene}>
       <div className="flex items-end justify-between gap-4 md:flex-col-reverse md:items-start md:gap-1">
         <h1 className="text-balance font-bold font-display text-4xl leading-tight md:text-6xl">
           {total === 0 ? t("none", { year }) : t("title", { count: total })}
@@ -29,10 +30,10 @@ export const GoalStack = ({ goals, year }: { goals: readonly Goal[]; year: numbe
         <ul aria-label={t("list", { year })} className="flex w-full flex-col items-center">
           {stones.map(({ goal, width, shift, shape }) => (
             <li key={goal.id} style={{ width: `${width}%`, transform: `translateX(${shift}%)` }}>
-              <Link href={`/goals/${goal.id}`} className="block transition-transform hover:-translate-y-0.5">
+              <Link href={`/goals/${goal.id}`} className={styles.lift}>
                 <Stone
                   shape={shape}
-                  className={cn("h-14 px-[14%] text-ink", stones.length < 8 && "md:h-16", AreaInfo.color(goal.area))}
+                  className={cn(styles.stone, stones.length < 8 && styles.tall, AreaInfo.color(goal.area))}
                 >
                   <span className="flex min-w-0 flex-col items-center leading-tight">
                     <span className="max-w-full truncate font-semibold text-base leading-tight">{goal.title}</span>
@@ -51,7 +52,7 @@ export const GoalStack = ({ goals, year }: { goals: readonly Goal[]; year: numbe
             {t("hidden", { count: hidden })}
           </Link>
         )}
-        <div className="h-2.5 w-full rounded-t-xl bg-pine-deep" />
+        <div className={styles.ground} />
       </div>
     </section>
   );

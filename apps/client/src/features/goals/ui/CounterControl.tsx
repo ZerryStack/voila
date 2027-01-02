@@ -1,5 +1,6 @@
 import type { Counter } from "@voila/types";
 import { strings } from "#features/goals/language";
+import styles from "#features/goals/ui/CounterControl.module.css";
 import { useT } from "#shared/hooks";
 import { cn } from "#shared/lib";
 
@@ -10,12 +11,10 @@ interface Props {
   onCount: (by: 1 | -1) => void;
 }
 
-const ROUND = "flex size-14 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40";
-
 export const CounterControl = ({ counter: { done, target }, color, onCount }: Props) => {
   const t = useT(strings);
   const sign = (path: string) => (
-    <svg aria-hidden="true" viewBox="0 0 22 22" className="size-6 stroke-[2.4] stroke-current" strokeLinecap="round">
+    <svg aria-hidden="true" viewBox="0 0 22 22" className={styles.sign}>
       <path d={path} />
     </svg>
   );
@@ -28,7 +27,7 @@ export const CounterControl = ({ counter: { done, target }, color, onCount }: Pr
           aria-label={t("counter.less")}
           disabled={done === 0}
           onClick={() => onCount(-1)}
-          className={cn(ROUND, "border-2 border-edge hover:bg-fog")}
+          className={cn(styles.round, styles.less)}
         >
           {sign("M4 11h14")}
         </button>
@@ -40,16 +39,13 @@ export const CounterControl = ({ counter: { done, target }, color, onCount }: Pr
           type="button"
           aria-label={t("counter.more")}
           onClick={() => onCount(1)}
-          className={cn(ROUND, "bg-lichen hover:bg-[#cde254]")}
+          className={cn(styles.round, styles.more)}
         >
           {sign("M11 4v14M4 11h14")}
         </button>
       </div>
-      <div aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-fog">
-        <div
-          className={cn("h-full rounded-full transition-[width]", color)}
-          style={{ width: `${Math.min(100, (done / target) * 100)}%` }}
-        />
+      <div aria-hidden="true" className={styles.track}>
+        <div className={cn(styles.bar, color)} style={{ width: `${Math.min(100, (done / target) * 100)}%` }} />
       </div>
       {done >= target && <p className="text-base text-muted">{t("counter.reached")}</p>}
     </section>

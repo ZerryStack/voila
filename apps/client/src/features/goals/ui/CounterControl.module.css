@@ -1,0 +1,57 @@
+@layer components {
+  .round {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+    transition: background-color 150ms var(--ease-in-out);
+
+    &:disabled {
+      opacity: 0.4;
+    }
+  }
+
+  .less {
+    border: 2px solid var(--color-edge);
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-fog);
+      }
+    }
+  }
+
+  .more {
+    background: var(--color-lichen);
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-lichen-deep);
+      }
+    }
+  }
+
+  .sign {
+    width: 1.5rem;
+    height: 1.5rem;
+    stroke: currentcolor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+  }
+
+  .track {
+    height: 0.75rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-fog);
+  }
+
+  .bar {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 150ms var(--ease-in-out);
+  }
+}

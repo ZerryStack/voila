@@ -1,0 +1,57 @@
+@layer components {
+  .area,
+  .year {
+    padding-inline: 1rem;
+    border: 2px solid var(--color-line);
+    border-radius: 999px;
+    font-weight: 500;
+  }
+
+  .area {
+    min-height: 2.75rem;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+
+    @media (hover: hover) {
+      &:hover {
+        border-color: var(--color-edge);
+      }
+    }
+
+    &[aria-pressed="true"] {
+      border-color: var(--color-ink);
+    }
+  }
+
+  .year {
+    height: 2.75rem;
+    background: var(--color-white);
+  }
+
+  .goal {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.875rem;
+    padding-block: 0.875rem;
+
+    @media (hover: hover) {
+      &:hover .title {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .title {
+    overflow-wrap: break-word;
+    font-weight: 600;
+  }
+
+  .photo {
+    flex-shrink: 0;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: var(--radius-xl);
+    background: var(--color-fog);
+    object-fit: cover;
+  }
+}

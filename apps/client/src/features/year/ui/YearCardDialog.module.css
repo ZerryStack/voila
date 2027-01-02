@@ -1,0 +1,22 @@
+@layer components {
+  .dialog {
+    width: min(26rem, 100vw - 2rem);
+    margin: auto;
+    padding: 1rem;
+    border-radius: var(--radius-3xl);
+    background: var(--color-white);
+    color: var(--color-ink);
+
+    &::backdrop {
+      background: color-mix(in oklab, var(--color-pine-deep) 60%, transparent);
+    }
+  }
+
+  .picture {
+    aspect-ratio: 4 / 5;
+    width: 100%;
+    max-height: 70dvh;
+    border-radius: var(--radius-2xl);
+    object-fit: contain;
+  }
+}
