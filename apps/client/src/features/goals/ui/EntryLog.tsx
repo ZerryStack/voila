@@ -4,7 +4,7 @@ import { GoalCommands } from "#features/goals/application";
 import { strings } from "#features/goals/language";
 import { useT } from "#shared/hooks";
 import { Day } from "#shared/lib";
-import { Button, ConfirmDialog, TextArea, TextInput } from "#shared/ui";
+import { Button, ConfirmDialog, RemoveButton, TextArea, TextInput } from "#shared/ui";
 
 const FEW = 3;
 
@@ -70,21 +70,10 @@ export const EntryLog = ({ goal }: { goal: Goal }) => {
                   <p className="text-muted text-sm">{Day.near(entry.writtenOn)}</p>
                   <p className="whitespace-pre-line break-words text-base leading-relaxed">{entry.text}</p>
                 </div>
-                <button
-                  type="button"
-                  aria-label={t("entries.remove", { day: Day.near(entry.writtenOn) })}
+                <RemoveButton
+                  label={t("entries.remove", { day: Day.near(entry.writtenOn) })}
                   onClick={() => setRemoving(entry)}
-                  className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-fog"
-                >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 16 16"
-                    className="size-4 stroke-2 stroke-current"
-                    strokeLinecap="round"
-                  >
-                    <path d="M3 3l10 10M13 3L3 13" />
-                  </svg>
-                </button>
+                />
               </li>
             ))}
         </ol>

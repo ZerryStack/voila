@@ -1,0 +1,26 @@
+@layer components {
+  /* Looks like a quiet button, but it is the label of a file input. */
+  .import {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--color-pine);
+    font-weight: 600;
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    /* The input inside can't be seen, so its focus shows here. */
+    &:has(:focus-visible) {
+      outline: 3px solid var(--color-edge);
+    }
+  }
+
+  .busy {
+    opacity: 0.6;
+  }
+}

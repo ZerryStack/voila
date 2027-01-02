@@ -102,7 +102,7 @@ apps/client/
         domain/               entities, value objects, view models
         data/                 collections, stores and query hooks
         application/          commands
-        ui/                   components, each with its stories
+        ui/                   components, each with its stories and, if it has a look of its own, its .module.css
         language/             en.ts and index.ts
     shared/                   nothing here knows about a feature
       api/                    request(), the query client, Memory, SessionEnd, ApiFailure
@@ -111,7 +111,7 @@ apps/client/
       lib/                    Day, Clock, cn, saveFile, shareFile
       toast/                  Toasts, attempt
       ui/                     Button, Field, SegmentedControl, Stone, Screen, ConfirmDialog
-    styles/app.css            Tailwind and the design tokens
+    styles/                   what the whole app shares: app.css imports Tailwind, fonts, tokens and base
     testing/                  Faker factories, fixtures and MSW handlers
 ```
 
@@ -276,7 +276,38 @@ There is no global store. Before adding one, check that the state isn't already 
 
 ## Look and accessibility
 
-The design board is the reference for how screens look. Styling is Tailwind. Colors, fonts and the stone shapes are tokens in `styles/app.css` (`bg-pine`, `font-display`, `rounded-stone-a`), and class names are written out whole, because Tailwind only finds the ones it can read.
+The design board is the reference for how screens look. There is no Sass or Less. Native CSS has nesting, variables and `color-mix()`, and Lightning CSS, which Vite runs, makes it work in the browsers we support.
+
+**Every element is styled in one of two ways, never half in each:**
+
+| It is                                                                                               | Style it with                                  |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Arranged or plain text: `flex`, `gap`, `mt-auto`, `text-muted`                                      | Tailwind, in the JSX                           |
+| Something with a look of its own: a surface, a border, a variant, or a hover, focus or chosen state | A class in `<Component>.module.css`, beside it |
+
+Two things may be added to a module's class: the `className` a parent passes in to place it, and an area's color from `AreaInfo.color`.
+
+```css
+/* shared/ui/Button.module.css */
+@layer components {
+  .primary {
+    background: var(--color-lichen);
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-lichen-deep);
+      }
+    }
+  }
+}
+```
+
+- **Tokens are shared.** Colors, fonts and shapes are in `styles/tokens.css`. Each is a utility (`bg-pine`) and a variable (`var(--color-pine)`). Tailwind's own colors are turned off, and a color is never written out in a component.
+- **A module is always in `@layer components`.** Utilities come after it, so a `className` from a parent wins. A test fails without it.
+- **A module's classes are its component's own.** The same test fails for a class that is used and doesn't exist, or exists and isn't used. If two components need the same look, that is a component in `shared/ui`.
+- **No `@apply`.** In a module, write CSS.
+- **Utility names are written out whole,** because Tailwind only finds the ones it can read.
+- **`styles/` is for the whole app.** Nothing about one component goes there.
 
 - Each area of life has a color, and its name always appears with it. Color is never the only signal.
 - Touch targets are at least 44 pixels.
@@ -300,7 +331,7 @@ There are no relative imports. Inside the client every import uses a `#` alias f
 - The exception is `domain/`, which reads another feature's rules through `#features/<x>/domain`, so that it doesn't pull in React.
 - Files in the same layer import each other directly, never through their own barrel.
 
-When you add a feature, add its keys to `package.json` `imports`. The `ui/*` key needs its own line because it ends in `.tsx`.
+When you add a feature, add its keys to `package.json` `imports`. The `ui/*` key needs its own line because it ends in `.tsx`. So does `ui/*.module.css`.
 
 ## Enforcement
 
@@ -347,6 +378,8 @@ export const Refused = meta.story({
 | Made-up data                                      | `testing/factories.ts`                                                                                      |
 | A screen                                          | A component in the feature's `ui/`, and a line in `app/Routes.tsx`                                          |
 | A button, field or shape with no business meaning | `shared/ui/`                                                                                                |
+| A look: a surface, a variant or a state           | `<Component>.module.css`, beside the component                                                              |
+| A color, font or shape                            | `styles/tokens.css`                                                                                         |
 | A date or formatting helper                       | `shared/lib/`                                                                                               |
 | A wire type                                       | `packages/types`, together with the server change                                                           |
 

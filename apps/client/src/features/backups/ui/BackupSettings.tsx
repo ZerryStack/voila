@@ -4,6 +4,7 @@ import { useState } from "react";
 import { BackupCommands } from "#features/backups/application";
 import { useBackupDays } from "#features/backups/data";
 import { strings } from "#features/backups/language";
+import styles from "#features/backups/ui/BackupSettings.module.css";
 import { useT } from "#shared/hooks";
 import { cn, Day } from "#shared/lib";
 import { Button, ConfirmDialog } from "#shared/ui";
@@ -33,12 +34,7 @@ export const BackupSettings = () => {
           {busy === "download" ? t("downloading") : t("download")}
         </Button>
         <p className="mb-3 text-muted text-sm">{t("downloadText")}</p>
-        <label
-          className={cn(
-            "inline-flex min-h-11 cursor-pointer items-center font-semibold text-base text-pine hover:underline has-focus-visible:outline-3 has-focus-visible:outline-edge",
-            busy && "opacity-60",
-          )}
-        >
+        <label className={cn(styles.import, busy && styles.busy)}>
           <input
             type="file"
             accept=".zip,.json,application/zip,application/json"

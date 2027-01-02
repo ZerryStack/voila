@@ -12,5 +12,6 @@ export default {
   },
   // MSW's service worker. It is only ever served here, never by the real site.
   staticDirs: ["./public"],
-  viteFinal: (config) => mergeConfig(config, { plugins: [react(), tailwindcss()] }),
+  viteFinal: (config) =>
+    mergeConfig(config, { css: { transformer: "lightningcss" }, plugins: [react(), tailwindcss()] }),
 } satisfies StorybookConfig;

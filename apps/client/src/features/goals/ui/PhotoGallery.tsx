@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { GoalCommands } from "#features/goals/application";
 import { strings } from "#features/goals/language";
 import { GoalPhoto } from "#features/goals/ui/GoalPhoto";
+import styles from "#features/goals/ui/PhotoGallery.module.css";
 import { useT } from "#shared/hooks";
 import { cn } from "#shared/lib";
 import { Button, ConfirmDialog } from "#shared/ui";
@@ -42,11 +43,7 @@ export const PhotoGallery = ({ goal }: { goal: Goal }) => {
         <ul className={cn("grid gap-2", several && "grid-cols-2 sm:grid-cols-3")}>
           {photos.map((photo) => (
             <li key={photo.id}>
-              <button
-                type="button"
-                onClick={() => setOpen(photo)}
-                className="block w-full overflow-hidden rounded-2xl bg-fog"
-              >
+              <button type="button" onClick={() => setOpen(photo)} className={styles.photo}>
                 <GoalPhoto
                   photo={photo}
                   alt={alt(photo)}
@@ -59,12 +56,7 @@ export const PhotoGallery = ({ goal }: { goal: Goal }) => {
         </ul>
       )}
       {hasRoom && (
-        <label
-          className={cn(
-            "flex min-h-14 cursor-pointer items-center justify-center rounded-2xl border-2 border-edge border-dashed px-4 font-semibold text-base hover:bg-fog has-focus-visible:outline-3 has-focus-visible:outline-edge",
-            adding && "opacity-60",
-          )}
-        >
+        <label className={cn(styles.add, adding && styles.adding)}>
           <input
             type="file"
             accept="image/*"
@@ -84,10 +76,10 @@ export const PhotoGallery = ({ goal }: { goal: Goal }) => {
         ref={viewer}
         onClose={() => setOpen(null)}
         aria-label={open ? alt(open) : undefined}
-        className="m-0 h-dvh max-h-none w-screen max-w-none bg-pine-deep text-white backdrop:bg-pine-deep"
+        className={styles.viewer}
       >
         {open && (
-          <div className="flex h-full flex-col px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className={styles.frame}>
             <GoalPhoto explain photo={open} alt={alt(open)} className="min-h-0 flex-1 object-contain" />
             <div className="flex flex-row-reverse justify-between gap-4 px-2 pt-3">
               <Button kind="quiet" className="text-white" onClick={() => setOpen(null)}>

@@ -354,7 +354,7 @@
       }
     },
     {
-      "includes": ["**/src/styles/app.css"],
+      "includes": ["**/src/styles/base.css"],
       "linter": {
         "rules": {
           "complexity": {

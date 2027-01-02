@@ -1,0 +1,30 @@
+@layer components {
+  .invitation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.5rem;
+    padding: 0.75rem 1.25rem;
+    border-radius: var(--radius-3xl);
+    background: var(--color-lichen);
+    font-weight: 600;
+
+    @media (hover: hover) {
+      &:hover {
+        background: var(--color-lichen-deep);
+      }
+    }
+  }
+
+  .arrow {
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}

@@ -1,0 +1,22 @@
+@layer components {
+  .goal {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    min-height: 4rem;
+    padding-block: 0.75rem;
+
+    @media (hover: hover) {
+      &:hover .title {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .title {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

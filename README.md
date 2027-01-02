@@ -4,7 +4,7 @@ A private place to keep the goals you've finished. Each one adds a stone to your
 
 | Path              | What it is                                                                                            |
 | ----------------- | ----------------------------------------------------------------------------------------------------- |
-| `apps/client`     | React, Tailwind, TanStack DB. [How it's organized](apps/client/docs/ddd.md)                           |
+| `apps/client`     | React, Tailwind and CSS modules, TanStack DB. [How it's organized](apps/client/docs/ddd.md)           |
 | `apps/server`     | Hono on Netlify Functions, Drizzle on Netlify Database. [How it's organized](apps/server/docs/ddd.md) |
 | `packages/types`  | Zod shapes, commands, enums and IDs that both share                                                   |
 | `packages/domain` | The rules that the device and the server have to agree on                                             |

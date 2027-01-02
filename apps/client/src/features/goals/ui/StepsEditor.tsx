@@ -2,7 +2,7 @@ import { GoalRules } from "@voila/domain";
 import type { StepId } from "@voila/types";
 import { strings } from "#features/goals/language";
 import { useT } from "#shared/hooks";
-import { Button, TextInput } from "#shared/ui";
+import { Button, RemoveButton, TextInput } from "#shared/ui";
 
 export interface StepDraft {
   /** Tells rows apart while editing. A new step has no ID yet. */
@@ -34,21 +34,10 @@ export const StepsEditor = ({ steps, onChange }: { steps: StepDraft[]; onChange:
               onChange(steps.map((other) => (other.key === step.key ? { ...other, text: event.target.value } : other)))
             }
           />
-          <button
-            type="button"
-            aria-label={t("form.removeStep", { number: index + 1 })}
+          <RemoveButton
+            label={t("form.removeStep", { number: index + 1 })}
             onClick={() => onChange(steps.filter((other) => other.key !== step.key))}
-            className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-fog"
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 16 16"
-              className="size-4 stroke-2 stroke-current"
-              strokeLinecap="round"
-            >
-              <path d="M3 3l10 10M13 3L3 13" />
-            </svg>
-          </button>
+          />
         </div>
       ))}
       {hasRoom && (

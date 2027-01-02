@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "#shared/lib";
+import styles from "#shared/ui/Stone.module.css";
 
 interface Props {
   /** Two outlines, so neighbors in a pile don't look stamped from one mold. */
@@ -14,11 +15,7 @@ export const Stone = ({ shape = "a", className, style, children }: Props) => (
   <span
     aria-hidden={children === undefined ? true : undefined}
     style={style}
-    className={cn(
-      "flex shrink-0 items-center justify-center",
-      shape === "a" ? "rounded-stone-a" : "rounded-stone-b",
-      className,
-    )}
+    className={cn(styles.stone, styles[shape], className)}
   >
     {children}
   </span>

@@ -1,0 +1,32 @@
+@layer components {
+  .card {
+    display: flex;
+    overflow: hidden;
+    border-radius: var(--radius-3xl);
+
+    @media (hover: hover) {
+      &:hover .title {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .title {
+    overflow-wrap: break-word;
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: var(--leading-tight);
+    text-wrap: balance;
+  }
+
+  .photo {
+    flex-shrink: 0;
+    width: 7rem;
+    object-fit: cover;
+
+    @media (width >= 40rem) {
+      width: 9rem;
+    }
+  }
+}

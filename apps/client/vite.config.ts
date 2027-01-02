@@ -33,6 +33,7 @@ export default defineConfig({
       injectManifest: { globPatterns: ["**/*.{html,js,css,woff2,png,svg,webmanifest}"] },
     }),
   ],
+  css: { transformer: "lightningcss" },
   // The content policy allows fonts from this site only, so even the small ones must stay files.
   build: { assetsInlineLimit: 0 },
   server,

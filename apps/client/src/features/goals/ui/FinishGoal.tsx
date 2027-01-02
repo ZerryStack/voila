@@ -5,6 +5,7 @@ import { Link } from "wouter";
 import { GoalCommands } from "#features/goals/application";
 import { AreaInfo, GoalEntity } from "#features/goals/domain";
 import { strings } from "#features/goals/language";
+import styles from "#features/goals/ui/FinishGoal.module.css";
 import { PhotoGallery } from "#features/goals/ui/PhotoGallery";
 import { useT } from "#shared/hooks";
 import { cn, Day } from "#shared/lib";
@@ -38,7 +39,7 @@ export const FinishGoal = ({ goal, goals }: Props) => {
   const daysEarly = placed?.targetOn ? Day.between(placed.finishedOn, placed.targetOn) : 0;
 
   return (
-    <main className="flex flex-1 flex-col bg-pine px-6 pt-10 pb-9 text-white">
+    <main className={styles.screen}>
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col">
         <Link
           href={placed ? "/" : `/goals/${goal.id}`}
@@ -52,7 +53,7 @@ export const FinishGoal = ({ goal, goals }: Props) => {
             className={cn(
               "h-15 w-56 max-w-full -translate-x-2 px-6 text-ink",
               AreaInfo.color(goal.area),
-              placed ? "animate-drop" : "mb-8",
+              placed ? styles.landed : styles.waiting,
             )}
           >
             <span className="truncate font-semibold text-base">{goal.title}</span>
@@ -64,7 +65,7 @@ export const FinishGoal = ({ goal, goals }: Props) => {
             />
           ))}
         </div>
-        <div className="h-2 rounded-full bg-pine-deep" />
+        <div className={styles.ground} />
         {placed ? (
           <div className="flex flex-1 flex-col gap-4 pt-8" role="status">
             <h1 className="text-balance font-bold font-display text-4xl leading-tight">
@@ -73,7 +74,7 @@ export const FinishGoal = ({ goal, goals }: Props) => {
             <p className="text-lg text-pine-text">
               {daysEarly > 0 ? t("finish.early", { count: daysEarly }) : t("finish.saved")}
             </p>
-            <div className="rounded-3xl bg-mist p-4 text-ink">
+            <div className={styles.photos}>
               <PhotoGallery goal={goal} />
             </div>
             <div className="mt-auto flex flex-col gap-2 pt-4">

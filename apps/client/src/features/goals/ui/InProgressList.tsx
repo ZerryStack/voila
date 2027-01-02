@@ -2,6 +2,7 @@ import type { Goal } from "@voila/types";
 import { Link } from "wouter";
 import { AreaInfo, GoalEntity } from "#features/goals/domain";
 import { strings } from "#features/goals/language";
+import styles from "#features/goals/ui/InProgressList.module.css";
 import { useT } from "#shared/hooks";
 import { cn, Day } from "#shared/lib";
 import { Stone } from "#shared/ui";
@@ -20,10 +21,10 @@ export const InProgressList = ({ goals }: { goals: readonly Goal[] }) => {
           const area = AreaInfo.label(goal.area);
           return (
             <li key={goal.id} className="border-line border-b">
-              <Link href={`/goals/${goal.id}`} className="group flex min-h-16 items-center gap-3.5 py-3">
+              <Link href={`/goals/${goal.id}`} className={styles.goal}>
                 <Stone className={cn("h-7 w-10", AreaInfo.color(goal.area))} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-semibold text-base group-hover:underline">{goal.title}</span>
+                  <span className={styles.title}>{goal.title}</span>
                   <span className="text-muted text-sm">
                     {goal.targetOn
                       ? t("list.by", { area, day: Day.near(goal.targetOn) })

@@ -1,0 +1,25 @@
+@layer components {
+  .area {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 3rem;
+    border: 3px solid transparent;
+    border-radius: var(--radius-stone-a);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:nth-child(even) {
+      border-radius: var(--radius-stone-b);
+    }
+
+    /* The input inside can't be seen, so its focus shows here. */
+    &:has(:focus-visible) {
+      outline: 3px solid var(--color-edge);
+    }
+  }
+
+  .chosen {
+    border-color: var(--color-ink);
+  }
+}
