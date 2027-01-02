@@ -1,5 +1,6 @@
 export { AccessEntity } from "#features/access/domain/access.entity";
 export type {
+  Challenge,
   ChallengePurpose,
   Credential,
   Owner,

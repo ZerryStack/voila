@@ -44,8 +44,9 @@ const newChallenge = async (purpose: ChallengePurpose): Promise<string> => {
 /** Spends the challenge before anything is checked, in its own write, so a refused answer can't be tried again. */
 const spendChallenge = async (answer: Ceremony, purpose: ChallengePurpose) => {
   const claim = AccessEntity.readAnswer(answer);
-  const good = await write(() => accessRepo().useChallenge(claim.challenge, purpose, clock().now()));
-  if (!good) throw new BusinessLogicError("That took too long. Try again.");
+  const challenge = await write(() => accessRepo().takeChallenge(claim.challenge, purpose));
+  const isGood = challenge !== null && AccessEntity.isFresh(challenge, clock().now());
+  if (!isGood) throw new BusinessLogicError("That took too long. Try again.");
   return claim;
 };
 

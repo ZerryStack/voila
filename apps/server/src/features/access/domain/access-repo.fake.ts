@@ -1,5 +1,6 @@
 import { type LockAfter, PasskeyId } from "@voila/types";
 import type {
+  Challenge,
   ChallengePurpose,
   Credential,
   Owner,
@@ -51,11 +52,11 @@ export class FakeAccessRepository implements AccessRepository {
   async saveChallenge(challenge: string, purpose: ChallengePurpose, expiresAt: Date): Promise<void> {
     this.challenges.set(challenge, { purpose, expiresAt });
   }
-  async useChallenge(challenge: string, purpose: ChallengePurpose, now: Date): Promise<boolean> {
+  async takeChallenge(challenge: string, purpose: ChallengePurpose): Promise<Challenge | null> {
     const found = this.challenges.get(challenge);
-    if (found?.purpose !== purpose) return false;
+    if (found?.purpose !== purpose) return null;
     this.challenges.delete(challenge);
-    return found.expiresAt > now;
+    return { expiresAt: found.expiresAt };
   }
   async createSession(session: Session): Promise<void> {
     this.sessions.set(session.tokenHash, session);

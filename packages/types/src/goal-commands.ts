@@ -2,7 +2,7 @@ import { z } from "zod";
 import { commandBase } from "#commands";
 import { LocalDateSchema } from "#dates";
 import { AreaSchema } from "#enums";
-import { PhotoSchema } from "#goals";
+import { PhotoSchema, STEP_LIMIT } from "#goals";
 import { EntryIdSchema, FileIdSchema, GoalIdSchema, StepIdSchema } from "#ids";
 
 const title = z.string().trim().min(1, "Give the goal a name.").max(120, "Keep the name under 120 characters.");
@@ -18,7 +18,9 @@ const countTo = z
   .min(2, "Count to at least 2.")
   .max(100_000, "Count to 100,000 at most.")
   .nullable();
-const newSteps = z.array(z.object({ id: StepIdSchema, text: stepText })).max(50, "Keep it to 50 steps.");
+const newSteps = z
+  .array(z.object({ id: StepIdSchema, text: stepText }))
+  .max(STEP_LIMIT, `Keep it to ${STEP_LIMIT} steps.`);
 
 const goal = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
   z.object({ ...commandBase, type: z.literal(type), goalId: GoalIdSchema, ...shape });
@@ -37,7 +39,7 @@ export const GoalCommandSchema = z.discriminatedUnion("type", [
   /** Only what was changed. Whatever is left out stays as it is, even if another device changed it meanwhile. */
   goal("goal.edit", {
     changes: z.object(fields).partial(),
-    steps: z.object({ added: newSteps, renamed: newSteps, removed: z.array(StepIdSchema).max(50) }),
+    steps: z.object({ added: newSteps, renamed: newSteps, removed: z.array(StepIdSchema).max(STEP_LIMIT) }),
   }),
   /** For a finished goal, this changes its date and note. */
   goal("goal.finish", ending),

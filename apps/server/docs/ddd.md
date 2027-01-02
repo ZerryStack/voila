@@ -1,5 +1,7 @@
 # Server architecture: DDD for the Voilà API
 
+**Status:** in use. The code follows this document, and a change to one comes with a change to the other.
+
 Voilà keeps the goals one person has finished. The server owns that data and decides who may see it. It runs as a few Netlify functions, stores rows in Netlify Database (Postgres) through Drizzle, and answers plain HTTP requests from the React client with Hono.
 
 This document says how the server code is organized and where new code goes. The client uses the same ideas with its own layers: see [`apps/client/docs/ddd.md`](../../client/docs/ddd.md).
@@ -10,6 +12,55 @@ The short version: code is split by **feature**, and each feature has only the l
 - `http/` holds one-line Hono routes and the services behind them.
 - `db/` holds the Drizzle repositories.
 - `adapters/` holds the classes that talk to anything else outside the process.
+
+## The problem
+
+Voilà is small, but four things about it make loose structure expensive:
+
+- **Two programs decide the same things.** The client works offline, so it has to know what a command does to a goal before the server hears of it. If each side has its own copy of a rule, they drift, and a change that looked fine on the phone is refused later.
+- **Rules hide.** A limit typed into a form, or a date compared inside a query, works until someone changes the other copy. It can't be found by name or tested by itself.
+- **The address is public and the goals are private.** If each route has to remember to check who is calling, one of them will forget.
+- **Most of what is outside can't be used in a test.** Passkeys need a phone, notifications need Apple, and files need Netlify. If a rule can only be tested through those, it won't be.
+
+What we want instead: each rule is written once, has a name, and is tested with plain values. Everything outside can be swapped for a fake. And it is obvious where the next piece of code goes.
+
+This has happened here. Each of these was found and fixed, and each is why a section below exists:
+
+| What was wrong                                                                         | Where it belongs              |
+| -------------------------------------------------------------------------------------- | ----------------------------- |
+| The limit of 50 steps was typed in a form, two schemas and a rule                      | `STEP_LIMIT` and `GoalRules`  |
+| Whether a challenge was still good was decided in SQL code, and again in its test fake | `AccessEntity.isFresh`        |
+| The server and the client each built a backup in their own way                         | `BackupRules.make`            |
+| Photos lived inside `goals`, though nothing about storing a file is about goals        | A feature of its own, `files` |
+
+## The ideas
+
+Domain-driven design means organizing code around what the program is about, not around its technology. Here that is goals, access and reminders, not routes, queries and helpers. These are the words this document uses:
+
+| Word              | Meaning                                                                                 | Here                                     |
+| ----------------- | --------------------------------------------------------------------------------------- | ---------------------------------------- |
+| **Entity**        | Something that stays the same thing while it changes. A renamed goal is still that goal | The `Goal` and `Session` types           |
+| **Value object**  | Something that is only its value. Two equal dates are the same date                     | `LocalDate`, `GoalId`, `Area`            |
+| **Rule**          | Something that is always true about entities. It has no identity and remembers nothing  | `GoalRules.apply`, `AccessEntity.isLive` |
+| **Port**          | What the domain needs from outside, as an interface                                     | `GoalRepository`, `PasskeyVerifier`      |
+| **Adapter**       | One way to provide a port, with a real technology                                       | `DrizzleGoalRepository`, `WebPushSender` |
+| **Service**       | The order things happen in: load, ask a rule, save                                      | `GoalsService`, `AccessService`          |
+| **Command**       | What a person did, as data that can be kept and sent later                              | `goal.finish`, `entry.add`               |
+| **Feature slice** | Everything about one subject in one folder, from the route to the table                 | `features/goals`                         |
+
+Clean architecture adds one law: **dependencies point inward**. The domain is in the middle and knows nothing about HTTP, SQL or Netlify. It says what it needs as a port, and the outside provides it.
+
+```text
+        http/  ─────►  domain/  ◄─────  db/
+     routes, services  rules, schemas,  repositories
+                       ports
+                          ▲
+                          │
+                       adapters/
+                    Blobs, passkeys, push
+```
+
+`domain/` may use `@voila/domain` and `@voila/types`, which depend on neither app.
 
 ## The monorepo
 
@@ -102,11 +153,33 @@ export const ReminderEntity = {
 } as const;
 ```
 
-Entities are pure: they don't inject repositories or read the clock. A service loads the data, passes it in with the time, and saves the result. That keeps every rule testable with plain objects.
+Entities are pure: they don't inject repositories, read the clock or wait for anything. A service loads the data, passes it in with the time, and saves the result. That keeps every rule testable with plain objects. The one exception is `AccessEntity.newToken()`, because a token has to be random.
+
+The name is a convention worth being exact about. The entity is the `Session` type. `AccessEntity` is the set of functions about it.
 
 The rules about goals are in `GoalRules`, in `@voila/domain`, because the client runs them as well. `GoalRules.apply(goal, command, now)` is the whole of it: what a goal looks like after a command, or a `RuleError` that says why not.
 
-`@voila/domain` is for a rule that both sides need, and only then: how long a visit lasts, which goals a backup would bring back, what makes a goal finished, in progress or someday, file IDs and kinds, and when reminders go out. A rule that one side needs stays in that side's `domain/`.
+#### `<Name>Rules` or `<Name>Entity`?
+
+Ask one question: **if the server and the client disagreed about this, would it be a bug?** If so, it goes in `@voila/domain` as `<Name>Rules`, and both use it. If only one side ever asks, it goes in that side's `domain/` as `<Name>Entity`.
+
+| Question                                                   | Who asks         | Where                                |
+| ---------------------------------------------------------- | ---------------- | ------------------------------------ |
+| What does this command do to the goal?                     | Both             | `GoalRules.apply`                    |
+| Is it finished, in progress or kept for someday?           | Both             | `GoalRules.isFinished` and its two   |
+| Is there room for another step or photo?                   | Both             | `GoalRules.hasRoomForStep`, `…Photo` |
+| How long does a visit last?                                | Both             | `AccessRules`                        |
+| What goes in a backup, and which of its goals are missing? | Both             | `BackupRules`                        |
+| What kind of file is this?                                 | Both             | `FileRules`                          |
+| Is the setup code right? Is this challenge still good?     | Only the server  | The server's `AccessEntity`          |
+| What should today's notification say?                      | Only the server  | `ReminderEntity`                     |
+| Which goals were finished in 2026, newest first?           | Only the screens | The client's `GoalEntity`            |
+
+Both sides includes the stand-in server in Storybook, which runs on the client. That is why `GoalRules.restore` is shared.
+
+A limit that a schema also checks, such as `STEP_LIMIT`, is a constant in `@voila/types`, because the rules may import the types and not the other way around.
+
+Not everything that says no is a rule in this sense. "A deleted goal can't come back" and "the photo has to have arrived" can only be known by looking, so the service that looks decides them.
 
 Rules worth knowing, because they are easy to break by accident:
 
@@ -139,11 +212,13 @@ export const goalCommands = defineCommands(GoalCommandSchema, {
 const app = privateApp().route("/commands", commandRoutes(goalCommands)).route("/goals", goalsRoutes);
 ```
 
-**Services** (`<name>.service.ts`) do the orchestration: inject repositories, load, call the entity, save inside `write()`.
+**Services** (`<name>.service.ts`) do the orchestration: inject repositories, load, call the entity, save inside `write()`. If a service has an `if` about what is allowed, and the answer doesn't depend on what it just looked up, that `if` is a rule and belongs in the domain.
 
 ### `db/`: repositories
 
 `db/` implements the domain's repository interfaces with Drizzle (`DrizzleGoalRepository implements GoalRepository`). Rows are mapped to domain types here, and a Drizzle row type never leaves this folder.
+
+A repository loads and saves. It returns what it found and lets the domain judge it, so it never compares a date to decide whether something is allowed. Deleting what is over in bulk, as `sweep` does, is fine: that is tidying, and nothing relies on it.
 
 Writes go through `write()` from `#shared/database`, which runs one transaction. Repositories reach the connection with `currentDb()`, so a repository called inside `write()` joins that transaction without being passed anything.
 
@@ -205,7 +280,7 @@ Face ID reaches a website through passkeys (WebAuthn). The iPhone keeps the priv
 The rules:
 
 - User verification is required, and it is checked on the server too. The phone may accept its passcode in place of Face ID. A website can't prevent that, so nothing in the code or the interface should claim otherwise.
-- A challenge is a row. It expires after five minutes, and verifying it deletes it, so a response can't be replayed.
+- A challenge is a row. It expires after five minutes, and answering it deletes it before anything is checked, so an answer can't be used twice.
 - A session is a random token in an `HttpOnly`, `Secure`, `SameSite=Strict` cookie. The database stores only its hash.
 - A session ends a fixed time after unlocking: 15 minutes, 1 hour or 1 day. Locking deletes the row.
 - Removing a passkey ends the sessions it opened. The last passkey can't be removed.
@@ -305,6 +380,74 @@ When a service depends on a lock, add a test to `<feature>.service.test.ts` or `
 
 Run `test:bundle` after adding a package or an alias. Netlify leaves packages out of the bundle as they are, and Node can't run TypeScript from one, so `tsconfig.json` has `paths` entries that make `@voila/types` and `@voila/domain` part of the bundle. `packages/domain` needs one of its own, for what it imports. Nothing else notices when that breaks.
 
+## Worked example: is this challenge still good?
+
+A challenge is good for one answer, within five minutes. This is how that used to look. The rule was inside the query, so the fake had to repeat it, and a test that used the fake tested the copy.
+
+```ts
+// db/access.repo.ts, before
+async useChallenge(challenge, purpose, now): Promise<boolean> {
+  const [used] = await currentDb().delete(challenges).where(…).returning(…);
+  return used !== undefined && used.expiresAt > now;
+}
+```
+
+Now each layer does its own part.
+
+**1. The domain has the rule**, next to the one that sets the five minutes:
+
+```ts
+// domain/access.entity.ts
+challengeExpiresAt: (now: Date): Date => addMinutes(now, 5),
+isFresh: (challenge: Challenge, now: Date): boolean => isBefore(now, challenge.expiresAt),
+```
+
+**2. The port says what is needed**, and that it happens once:
+
+```ts
+// domain/access-repo.ts
+/** Deletes the challenge and returns it, so it can only ever be had once. Whether it is still good is a rule. */
+takeChallenge(challenge: string, purpose: ChallengePurpose): Promise<Challenge | null>;
+```
+
+**3. The repository does only that.** "Once" stays in the database, because only the database can promise it when two requests arrive together.
+
+**4. The service puts them in order:**
+
+```ts
+// http/access.service.ts
+const challenge = await write(() => accessRepo().takeChallenge(claim.challenge, purpose));
+const isGood = challenge !== null && AccessEntity.isFresh(challenge, clock().now());
+if (!isGood) throw new BusinessLogicError("That took too long. Try again.");
+```
+
+**5. Each part has its own test.** The repository's test runs on Postgres and asks twice at once. The route's test runs on fakes, moves the clock five minutes and expects a no.
+
+## Decisions
+
+Each of these could have gone another way.
+
+| Decision                                      | Instead of                                                     | Because                                                                                  | What it costs                                                                                   |
+| --------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Functions in an `as const` namespace          | Classes with methods                                           | Goals cross the wire as plain data, and `GoalRules.apply` reads well wherever it is used | Nothing stops code from building a goal by hand. Review has to                                  |
+| Entities are pure                             | Entities that load and save, as in `GoalEntity.softDelete(id)` | The client runs the same rules with no database. Tests need no fakes                     | A service could forget to ask. Sending every goal command through `apply` prevents most of that |
+| Shared rules in a package                     | The server decides, and the client waits                       | The client has to work offline                                                           | A device with an old version runs old rules. The server decides in the end                      |
+| Commands                                      | `PATCH` with the new goal                                      | Changes from two devices can both be kept                                                | Every new thing a person can do needs a command                                                 |
+| Types come from Zod schemas in `@voila/types` | Types taken from the Drizzle tables                            | A goal is what we say it is, not how it is stored                                        | Repositories map rows by hand                                                                   |
+| All tables in `shared/database/schema`        | Each feature with its own tables                               | Tables refer to each other across features, and features may not                         | `shared/` has to know the names of things                                                       |
+| A small DI container                          | Passing repositories to every function                         | Services stay short, and tests swap everything in one call                               | What a file needs is at its top, not in its signature                                           |
+| Deleting sets `deleted_at`                    | A table of deleted IDs                                         | Devices hear about a deletion the same way as any other change                           | Every query has to leave those rows out                                                         |
+| Lint rules for the layers                     | Review                                                         | A rule nobody has to remember is a rule that holds                                       | `biome.json` is long                                                                            |
+
+## What we leave out
+
+- **Event sourcing.** The `commands` table says what ran, so nothing runs twice. Goals are not rebuilt from it.
+- **Separate models for reading and writing.** One shape of a goal serves both.
+- **Domain events.** Nothing needs to react to a goal being finished yet. Scheduled work goes in `workflows/`.
+- **Aggregates as a pattern.** A goal is loaded and saved whole, with its steps, notes and photos. That is an aggregate, and it needs no more machinery than that.
+
+Add one when something here can't be done well without it, and say so in this document.
+
 ## Changing the schema
 
 1. Edit `shared/database/schema`.
@@ -321,7 +464,8 @@ A deploy preview gets its own copy of the database, and that copy may contain re
 | --------------------------------------------------------- | -------------------------------------------------------------------------- |
 | A shape the client sends or receives                      | `packages/types`                                                           |
 | A shape only the server uses                              | `features/<f>/domain/<name>.schemas.ts`                                    |
-| A business rule                                           | A function on `<Name>Entity`, with a test                                  |
+| A rule that both sides need                               | A function on `<Name>Rules` in `packages/domain`, with a test              |
+| A rule that only the server needs                         | A function on `<Name>Entity`, with a test                                  |
 | A route                                                   | A schema in `@voila/types`, then a route and a service function in `http/` |
 | Storage for a feature                                     | An interface, token and fake in `domain/`, and a repository in `db/`       |
 | A table or column                                         | `shared/database/schema`, then `bun run db:generate`                       |

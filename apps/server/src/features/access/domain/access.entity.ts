@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Ceremony } from "@voila/types";
 import { addMinutes, isBefore } from "date-fns";
-import { AnswerSchema, ClientDataSchema, type Session } from "#features/access/domain/access.schemas";
+import { AnswerSchema, type Challenge, ClientDataSchema, type Session } from "#features/access/domain/access.schemas";
 import { BusinessLogicError } from "#shared/domain";
 
 const hash = (value: string): Buffer => createHash("sha256").update(value).digest();
@@ -14,6 +14,8 @@ export const AccessEntity = {
   },
 
   challengeExpiresAt: (now: Date): Date => addMinutes(now, 5),
+
+  isFresh: (challenge: Challenge, now: Date): boolean => isBefore(now, challenge.expiresAt),
 
   newToken: (): string => randomBytes(32).toString("base64url"),
 

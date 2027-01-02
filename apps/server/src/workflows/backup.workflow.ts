@@ -1,3 +1,4 @@
+import { BackupRules } from "@voila/domain";
 import { inject } from "#di";
 import { BackupEntity, backupStoreToken } from "#features/backups/domain";
 import { FileEntity, fileStoreToken } from "#features/files/domain";
@@ -19,7 +20,7 @@ export const backUp = async (): Promise<{ goals: number; backupsRemoved: number;
   // Listed first, so a file that arrives while this runs is never looked at.
   const stored = await fileStore().list();
   const goals = await goalRepo().list();
-  await backupStore().put(BackupEntity.make(goals, now));
+  await backupStore().put(BackupRules.make(goals, BackupEntity.day(now)));
 
   const expired = BackupEntity.expired(await backupStore().days());
   for (const day of expired) await backupStore().remove(day);

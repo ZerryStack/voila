@@ -20,13 +20,11 @@ test("only one of two setups at once becomes the owner", async () => {
   expect(both.sort()).toEqual([false, true]);
 });
 
-test("a challenge works once, for its own purpose, in time", async () => {
-  await access.saveChallenge("a", "unlock", addHours(now, 1));
-  await access.saveChallenge("b", "unlock", now);
-  expect(await access.useChallenge("a", "setup", now)).toBe(false);
-  const both = await Promise.all([access.useChallenge("a", "unlock", now), access.useChallenge("a", "unlock", now)]);
-  expect(both.filter(Boolean)).toHaveLength(1);
-  expect(await access.useChallenge("b", "unlock", now)).toBe(false);
+test("a challenge is handed over once, for its own purpose", async () => {
+  await access.saveChallenge("a", "unlock", now);
+  expect(await access.takeChallenge("a", "setup")).toBeNull();
+  const both = await Promise.all([access.takeChallenge("a", "unlock"), access.takeChallenge("a", "unlock")]);
+  expect(both.filter((taken) => taken !== null)).toEqual([{ expiresAt: now }]);
 });
 
 test("removing a passkey ends its sessions, and sweep clears what is over", async () => {

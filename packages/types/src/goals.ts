@@ -23,6 +23,8 @@ export type PhotoSize = z.infer<typeof PhotoSizeSchema>;
 export const PhotoSchema = PhotoSizeSchema.extend({ id: FileIdSchema });
 export type Photo = z.infer<typeof PhotoSchema>;
 
+/** The most steps one goal can have. */
+export const STEP_LIMIT = 50;
 /** The most photos one goal can have. */
 export const PHOTO_LIMIT = 6;
 

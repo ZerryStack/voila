@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { BackupRules } from "@voila/domain";
 import { BackupEntity } from "#features/backups/domain";
 import { backupsRoutes } from "#features/backups/http";
 import { publicApp } from "#shared/http";
@@ -8,7 +9,7 @@ const app = publicApp().route("/backups", backupsRoutes);
 
 test("backups are listed and opened by day", async () => {
   const { backups, clock } = setupFakes();
-  const backup = BackupEntity.make([], clock.now());
+  const backup = BackupRules.make([], BackupEntity.day(clock.now()));
   await backups.put(backup);
   expect(await (await app.request("/api/backups")).json()).toEqual(["2027-01-01"]);
   expect(await (await app.request("/api/backups/2027-01-01")).json()).toEqual(backup);

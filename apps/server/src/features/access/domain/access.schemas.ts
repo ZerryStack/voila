@@ -23,6 +23,11 @@ export interface StoredPasskey extends Credential {
   lastUsedAt: Date | null;
 }
 
+/** Good for one answer, and not for long. */
+export interface Challenge {
+  expiresAt: Date;
+}
+
 export interface Session {
   tokenHash: string;
   passkeyId: PasskeyId;

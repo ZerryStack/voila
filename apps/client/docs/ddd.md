@@ -1,5 +1,7 @@
 # Client architecture: DDD for the Voilà web app
 
+**Status:** in use. The code follows this document, and a change to one comes with a change to the other.
+
 The client is a React app served as static files from Netlify. It shows goals the server owns, and asks the server to change them. It is used mostly on an iPhone, and on a desktop too.
 
 This document says how the client code is organized and where new code goes. The server uses the same ideas: see [`apps/server/docs/ddd.md`](../../server/docs/ddd.md), which also describes the monorepo and the HTTP routes.
@@ -12,11 +14,45 @@ The short version: code is split by **feature**, and each feature has up to four
 - `ui/` holds the React components.
 - `language/` holds the words.
 
+## The problem
+
+A React app drifts toward putting everything in components. For Voilà that would hurt in five ways:
+
+- **Rules in components can't be found or tested.** How wide the tenth stone is, or which year to look back on in January, would need a rendered page to check.
+- **The client has to decide for itself.** Offline, nobody else can say what finishing a goal does. Guessing would put something on screen that the server later takes back.
+- **The same list is shown in many ways.** The stack, the timeline, the year and the memories all read finished goals. If each sorted and filtered for itself, they would disagree.
+- **A change can be on screen and nowhere else.** Until it is stored and sent, the person has to be able to see that.
+- **The goals are private and the device may not be.** One screen that loads before the lock, or one readable copy left behind, is enough.
+
+What we want instead: components that only show things, one place for each rule, one list that everything reads, and one door that everything private is behind.
+
+## The ideas
+
+The server's document explains the [words that both share](../../server/docs/ddd.md#the-ideas): entity, value object, rule, port, command and feature slice. The client adds these:
+
+| Word           | Meaning                                                                            | Here              |
+| -------------- | ---------------------------------------------------------------------------------- | ----------------- |
+| **View model** | The shape one screen needs, worked out from goals. It is data, so it can be tested | `StackView.build` |
+| **Collection** | Everything of one kind that this device knows about, kept current for every screen | `goalsCollection` |
+| **Feed**       | How that collection is filled: from the vault first, then from the server          | `goalsFeed`       |
+| **Queue**      | Commands that are done here and not yet sent                                       | `CommandQueue`    |
+| **Vault**      | The sealed copy on this device, which only the passkey can open                    | `Vault`           |
+
+On the server, the domain is surrounded by HTTP and SQL. Here it is surrounded by React and the network, and the law is the same: the middle knows nothing about the outside.
+
 ## What the client decides, and what it doesn't
 
-The server decides whether a change is allowed. The client decides how things look: which year a goal belongs to, how wide its stone is, what a search matches.
+There are three kinds of rule, and who needs one says where it goes.
 
-The client may check a form before sending it, using the same Zod schema from `@voila/types`. It never copies a server rule by hand. If the server says no, the client shows the message the server sent.
+| Kind                                                              | Example                                        | Where                                     |
+| ----------------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------- |
+| Both sides have to agree                                          | What finishing does. Whether a step still fits | `GoalRules` and others in `@voila/domain` |
+| Only the client asks, and it's about how things look or are found | How wide a stone is. What a search matches     | This feature's `domain/`                  |
+| Only the server can know                                          | Whether a goal was deleted on another device   | The server. The client shows its answer   |
+
+The client runs the shared rules first, so a change is on screen at once. The server runs them again and has the last word. They can only disagree when the server knows something the device didn't, and then the change is taken back and explained.
+
+A form is checked with the same Zod schema from `@voila/types` that the server uses. Never type a rule or a limit by hand in the client: import it. If it isn't shared yet, move it to `@voila/domain`.
 
 ## Layout
 
@@ -127,6 +163,39 @@ Every string a feature shows lives in its `language/en.ts`, and `index.ts` regis
 
 The name is French and the interface is English. To add a language, write its file as `Translation<typeof en>` and register it beside `en`.
 
+## Worked example: one more book
+
+A goal counts to 12 books. The person taps +1 on a train, with no connection.
+
+1. **`ui/`** The button calls `GoalCommands.count(goal.id, 1)`. It decides nothing.
+2. **`application/`** `submit` makes the command `{ type: "goal.count", by: 1 }` with an ID of its own, and checks it with the schema the server will use.
+3. **`shared/sync`** The queue asks the feature what the command does. `goals.store.ts` answers by running `GoalRules.apply`.
+4. **`data/`** The collection changes, so every screen that shows the goal does too. The command is sealed in the vault.
+5. **`domain/`** `GoalEntity.progress(goal)` says how far along it is, and the component draws that.
+6. **Later**, the connection is back. The queue sends the command, the server runs the same `GoalRules.apply` on the goal as it has it, and the feed brings back the result. If an iPad counted one too, both count.
+
+No component knew about the connection, and no rule was written twice.
+
+## Worked example: moving a rule out of a component
+
+The form hid its "Add a step" button at 50 steps:
+
+```tsx
+{steps.length < 50 && <Button …>}
+```
+
+That is a rule. It can be said as a sentence, and the server has to agree with it. Raising the limit in one place would have let the form accept steps that are then refused. So it has a name, in the package both use:
+
+```ts
+// packages/domain/src/goal.rules.ts
+hasRoomForStep: (steps: readonly unknown[]): boolean => steps.length < STEP_LIMIT,
+
+// features/goals/ui/StepsEditor.tsx
+const hasRoom = GoalRules.hasRoomForStep(steps);
+```
+
+If only the client had cared, it would be in `features/goals/domain/` instead.
+
 ## Keeping goals private on screen
 
 `AccessGate` wraps the router. Until the server confirms a session, the app renders the lock screen and asks for nothing else.
@@ -218,7 +287,8 @@ When you add a feature, add its keys to `package.json` `imports`. The `ui/*` key
 - `domain/` importing React, TanStack, `#shared/api`, `#shared/toast`, `#shared/ui` or any feature's `data/`, `application/` or `ui/`;
 - `data/` importing any feature's `application/` or `ui/`;
 - `application/` importing any feature's `ui/`;
-- the client importing `@voila/server`.
+- the client importing `@voila/server`;
+- an `if`, `while` or `? :` whose condition calls something or combines several checks. Give it a name first.
 
 Domain tests run under `bun test` with no browser. End-to-end tests (`e2e/*.e2e.ts`) use Playwright in GitHub Actions. They run the built client and the real server with a simulated passkey, and cover what must never break: setup works once, a stranger sees only the lock, a goal can be added and finished, and locking hides everything.
 
@@ -242,6 +312,7 @@ export const Refused = meta.story({
 
 | You are adding                                    | Put it in                                                                                                   |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| A rule the server has to agree with               | `<Name>Rules` in `packages/domain`, with a test                                                             |
 | A presentation rule about one thing               | `domain/<name>.entity.ts`, with a test                                                                      |
 | A small idea with no identity                     | `domain/<name>.value-objects.ts`                                                                            |
 | The shape one screen needs                        | `domain/<screen>.view-model.ts`, with a test                                                                |
@@ -255,8 +326,27 @@ export const Refused = meta.story({
 | A date or formatting helper                       | `shared/lib/`                                                                                               |
 | A wire type                                       | `packages/types`, together with the server change                                                           |
 
+## Decisions
+
+| Decision                                            | Instead of                          | Because                                                                           | What it costs                                                      |
+| --------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Every goal is loaded, and screens work out the rest | A request for each screen           | One person's goals are few. Every screen works offline and they always agree      | The first visit loads everything                                   |
+| The client runs the server's rules                  | Waiting for the server              | It works offline, and a tap shows at once                                         | A device with an old version may show what the server then refuses |
+| Commands are plain functions                        | Hooks for actions                   | A button, a form and a shortcut can all call one                                  | They reach the collection as a module, not through React           |
+| View models return data                             | Working it out while rendering      | A year with sixty goals is a test about numbers                                   | One more file for a screen                                         |
+| The copy on the device is encrypted by the passkey  | Plain IndexedDB, or keeping nothing | What is kept is as private as what is on the server                               | Not every passkey can do it, and then nothing is kept              |
+| MSW in Storybook, with the real rules behind it     | Mocking hooks or commands           | Stories run the same code as the app, errors and refusals included                | The stand-in server has to keep up with the real one               |
+| No dependency injection                             | The server's container              | There is one of everything in a browser. MSW and `Clock` cover what tests replace | Tests share modules, so they have to reset them                    |
+
+## What we leave out
+
+- **A global store.** The address, the collection and the form cover it. See [State](#state).
+- **Merging text.** If two devices change the same field while both are offline, the last to arrive wins.
+- **Ports for the browser.** `Notification` and WebAuthn are each used in one file, which is enough to keep them out of the rest.
+
 ## Patterns we avoid
 
+- **A number or a comparison that is really a rule,** typed into a component. Give it a name in a `domain/`.
 - **Redeclaring a wire type.** Narrow it with `Pick`.
 - **Copying server data into React state.** The collection already has it.
 - **Hooks for actions.** Write a command. Use a hook only for a subscription or React state.
