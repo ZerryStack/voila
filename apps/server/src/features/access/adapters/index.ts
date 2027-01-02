@@ -1,1 +1,1 @@
-export { SimpleWebAuthnPasskeyVerifier } from "#features/access/adapters/simplewebauthn.passkey.verifier.adapter";
+export { SimpleWebAuthnPasskeyVerifier } from "#features/access/adapters/simplewebauthn.adapter";

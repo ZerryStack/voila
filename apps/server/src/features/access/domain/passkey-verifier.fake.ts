@@ -1,6 +1,6 @@
 import type { Ceremony } from "@voila/types";
 import type { Credential } from "#features/access/domain/access.schemas";
-import type { PasskeyVerifier } from "#features/access/domain/passkey.verifier.port";
+import type { PasskeyVerifier } from "#features/access/domain/passkey-verifier.port";
 
 /** Believes any answer except one marked `forged`. */
 export class FakePasskeyVerifier implements PasskeyVerifier {

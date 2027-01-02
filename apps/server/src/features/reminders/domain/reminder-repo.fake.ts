@@ -1,5 +1,5 @@
 import type { TurnOnReminders } from "@voila/types";
-import type { PushKeys, ReminderRepository } from "#features/reminders/domain/reminder.repo.port";
+import type { PushKeys, ReminderRepository } from "#features/reminders/domain/reminder-repo.port";
 
 export class FakeReminderRepository implements ReminderRepository {
   private pair: PushKeys | null = null;

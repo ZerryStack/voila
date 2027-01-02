@@ -1,1 +1,1 @@
-export { NetlifyBlobsBackupStore } from "#features/backups/adapters/netlify-blobs.backup.store.adapter";
+export { NetlifyBlobsBackupStore } from "#features/backups/adapters/netlify-blobs.adapter";

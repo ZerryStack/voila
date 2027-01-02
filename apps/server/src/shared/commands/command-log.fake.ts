@@ -1,5 +1,5 @@
 import type { CommandId, CommandResult } from "@voila/types";
-import type { CommandLog } from "#shared/commands/command.log.port";
+import type { CommandLog } from "#shared/commands/command-log.port";
 
 export class FakeCommandLog implements CommandLog {
   private readonly results = new Map<CommandId, CommandResult>();
