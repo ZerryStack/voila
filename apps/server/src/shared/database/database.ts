@@ -20,7 +20,8 @@ export const currentDb = (): Database => transaction.getStore() ?? database();
 
 /** Runs every write in `work` as one transaction. Inside another write(), it joins that one. */
 export const write = <T>(work: () => Promise<T>): Promise<T> => {
-  if (transaction.getStore()) return work();
+  const alreadyInOne = transaction.getStore() !== undefined;
+  if (alreadyInOne) return work();
   return database().transaction((tx) => transaction.run(tx as unknown as Database, work));
 };
 

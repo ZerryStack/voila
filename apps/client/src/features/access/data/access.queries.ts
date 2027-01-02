@@ -18,7 +18,8 @@ export const PendingLock = {
   set: (): void => localStorage.setItem(LOCK_LATER, "1"),
   clear: (): void => localStorage.removeItem(LOCK_LATER),
   send: async (): Promise<void> => {
-    if (!localStorage.getItem(LOCK_LATER)) return;
+    const isPending = localStorage.getItem(LOCK_LATER) !== null;
+    if (!isPending) return;
     await request("POST", "/access/lock");
     PendingLock.clear();
   },
@@ -32,8 +33,12 @@ const fromServer = async (current: Visit | undefined): Promise<Visit> => {
     return { ...status, session: "live" };
   }
   // Opened here while there was no connection. It stays open, and the person can unlock again to sync.
-  const openHere = current?.state === "signed_in" && current.session !== "live" && (await Vault.resume()) !== null;
-  if (openHere && status.state === "locked") return { ...current, session: "none" };
+  const staysOpen =
+    status.state === "locked" &&
+    current?.state === "signed_in" &&
+    current.session !== "live" &&
+    (await Vault.resume()) !== null;
+  if (staysOpen) return { ...current, session: "none" };
   await Vault.close();
   return { ...status, session: "none" };
 };
@@ -41,7 +46,9 @@ const fromServer = async (current: Visit | undefined): Promise<Visit> => {
 const fromDevice = async (error: unknown): Promise<Visit> => {
   const open = await Vault.resume();
   if (open) return { state: "signed_in", locksAt: open.locksAt.toISOString(), session: "unreachable" };
-  if ((await Vault.known()).length > 0) return { state: "locked", locksAt: null, session: "unreachable" };
+  const known = await Vault.known();
+  const hasVault = known.length > 0;
+  if (hasVault) return { state: "locked", locksAt: null, session: "unreachable" };
   throw error; // Nothing is kept here, so there is nothing to open.
 };
 

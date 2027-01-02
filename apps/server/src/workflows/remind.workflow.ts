@@ -12,7 +12,8 @@ const reminderRepo = () => inject(reminderRepoToken);
 export const remind = async (): Promise<{ sent: number; gone: number; failed: number }> => {
   const totals = { sent: 0, gone: 0, failed: 0 };
   const [keys, devices] = [await reminderRepo().keys(), await reminderRepo().subscriptions()];
-  if (!keys || devices.length === 0) return totals;
+  const hasListeners = keys !== null && devices.length > 0;
+  if (!hasListeners) return totals;
 
   const goals = await goalRepo().list();
   for (const { subscription, timeZone } of devices) {

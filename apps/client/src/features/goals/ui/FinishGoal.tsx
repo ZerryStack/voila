@@ -1,8 +1,9 @@
-import { type Goal, LocalDate } from "@voila/types";
+import { GoalRules } from "@voila/domain";
+import { type FinishedGoal, type Goal, LocalDate } from "@voila/types";
 import { type FormEvent, useState } from "react";
 import { Link } from "wouter";
 import { GoalCommands } from "#features/goals/application";
-import { AreaInfo, type FinishedGoal, GoalEntity } from "#features/goals/domain";
+import { AreaInfo, GoalEntity } from "#features/goals/domain";
 import { strings } from "#features/goals/language";
 import { PhotoGallery } from "#features/goals/ui/PhotoGallery";
 import { useT } from "#shared/hooks";
@@ -21,14 +22,15 @@ export const FinishGoal = ({ goal, goals }: Props) => {
   const [note, setNote] = useState(goal.note);
   const [saving, setSaving] = useState(false);
   const [placed, setPlaced] = useState<FinishedGoal | null>(null);
-  const [editing] = useState(() => GoalEntity.isFinished(goal));
+  const [editing] = useState(() => GoalRules.isFinished(goal));
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSaving(true);
     const saved = await GoalCommands.finish(goal.id, { finishedOn: LocalDate(finishedOn), note });
     setSaving(false);
-    if (saved && GoalEntity.isFinished(saved)) setPlaced(saved);
+    const isPlaced = saved !== null && GoalRules.isFinished(saved);
+    if (isPlaced) setPlaced(saved);
   };
 
   const year = Day.year(LocalDate(finishedOn || Day.today()));

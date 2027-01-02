@@ -25,9 +25,10 @@ CommandQueue.register<GoalCommand>({
     const before = goalsCollection.get(command.goalId) ?? null;
     const after = GoalRules.apply(before, command, Clock.now());
     return () => {
-      if (!before && after) goalsCollection.insert(after);
-      else if (before && !after) goalsCollection.delete(before.id);
-      else if (before && after) goalsCollection.update(before.id, (draft) => void Object.assign(draft, after));
+      if (!after) {
+        if (before) goalsCollection.delete(before.id);
+      } else if (before) goalsCollection.update(before.id, (draft) => void Object.assign(draft, after));
+      else goalsCollection.insert(after);
     };
   },
   ahead: (command) => (command.type === "photo.add" ? PendingFiles.send(command.photo.id) : null),

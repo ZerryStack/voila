@@ -14,10 +14,13 @@ const wakers = new Set<() => void>();
 const set = (change: Partial<State>): void => {
   const before = state;
   const next = { ...state, ...change };
-  if (next.reachable === before.reachable && next.session === before.session) return;
+  const same = next.reachable === before.reachable && next.session === before.session;
+  if (same) return;
   state = next;
   for (const listener of listeners) listener();
-  if (Connection.canSync() && !(before.reachable && before.session)) Connection.wake();
+  const couldSync = before.reachable && before.session;
+  const isBack = Connection.canSync() && !couldSync;
+  if (isBack) Connection.wake();
 };
 
 const subscribe = (listener: () => void): (() => void) => {
@@ -61,6 +64,7 @@ if (typeof window !== "undefined") {
   });
   // A server that was down doesn't tell us when it is back.
   setInterval(() => {
-    if (!state.reachable && document.visibilityState === "visible") Connection.wake();
+    const worthAsking = !state.reachable && document.visibilityState === "visible";
+    if (worthAsking) Connection.wake();
   }, 10_000);
 }

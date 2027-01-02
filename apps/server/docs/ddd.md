@@ -282,6 +282,7 @@ When you add a layer, add its key to `package.json` `imports`. An exact key wins
 `bun run lint` runs Biome. The rules are in `biome.json`, and each says how to fix what it finds. It fails on:
 
 - any relative import;
+- an `if`, `while` or `? :` whose condition calls something or combines several checks. Give it a name first: `const isRight = timingSafeEqual(…); if (!isRight) …`. The rule is in `lint/name-conditions.grit`;
 - `domain/` importing any feature's `http/`, `db/` or `adapters/`, or Drizzle, Hono, Netlify or SimpleWebAuthn packages;
 - `http/` importing `db/` or `adapters/`, or either of those importing `http/`;
 - `shared/` importing `#features/**` or `#workflows/**`, and a feature importing `#workflows/**`.

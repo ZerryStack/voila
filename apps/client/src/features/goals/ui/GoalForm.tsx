@@ -31,6 +31,7 @@ export const GoalForm = ({ goal, back, onSaved }: Props) => {
   );
   const [saving, setSaving] = useState(false);
   const already = !goal && kind === "already";
+  const hasTarget = goal ? !goal.someday : kind === "working";
 
   const save = (): Promise<Goal | null> => {
     if (already) return GoalCommands.logWin({ title, area, finishedOn: LocalDate(finished), note });
@@ -92,7 +93,7 @@ export const GoalForm = ({ goal, back, onSaved }: Props) => {
           </>
         ) : (
           <>
-            {(goal ? !goal.someday : kind === "working") && (
+            {hasTarget && (
               <Field label={t("form.target")}>
                 <TextInput type="date" value={target} onChange={(event) => setTarget(event.target.value)} />
               </Field>

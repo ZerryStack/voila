@@ -19,6 +19,7 @@ export const Reminders = {
   state: (device: DeviceFacts, endpoints: readonly string[]): ReminderState => {
     if (!device.supported) return device.appleMobile ? "add_to_home_screen" : "unsupported";
     if (device.permission === "denied") return "blocked";
-    return device.endpoint !== null && endpoints.includes(device.endpoint) ? "on" : "off";
+    const bothAgree = device.endpoint !== null && endpoints.includes(device.endpoint);
+    return bothAgree ? "on" : "off";
   },
 } as const;

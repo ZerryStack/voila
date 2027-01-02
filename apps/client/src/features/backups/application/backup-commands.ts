@@ -32,7 +32,8 @@ export const BackupCommands = {
           photos.set(id, (await PendingFiles.read(id)) ?? (await requestFile(FileAddress.path(id))));
         } catch (error) {
           // A photo that is gone shouldn't stop the rest from being saved.
-          if (!(error instanceof ApiFailure && error.code === "not_found")) throw error;
+          const isGone = error instanceof ApiFailure && error.code === "not_found";
+          if (!isGone) throw error;
         }
       }
       const today = Day.today();

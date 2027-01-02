@@ -11,13 +11,15 @@ const KINDS: Record<Kind, string> = {
   danger: "px-0 font-semibold text-danger hover:underline",
 };
 
-const look = (kind: Kind, className?: string): string =>
-  cn(
+const look = (kind: Kind, className?: string): string => {
+  const isText = kind === "quiet" || kind === "danger";
+  return cn(
     "inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-full px-7 text-center font-semibold text-lg transition-colors disabled:opacity-60",
-    (kind === "quiet" || kind === "danger") && "min-h-11 text-base",
+    isText && "min-h-11 text-base",
     KINDS[kind],
     className,
   );
+};
 
 export const Button = ({ kind = "primary", className, ...props }: ComponentProps<"button"> & { kind?: Kind }) => (
   <button type="button" className={look(kind, className)} {...props} />

@@ -27,6 +27,7 @@ const orNull = async <T>(check: () => Promise<T | null>): Promise<T | null> => {
 
 export class SimpleWebAuthnPasskeyVerifier implements PasskeyVerifier {
   async startCreate(challenge: string, existing: Credential[]): Promise<Ceremony> {
+    const isFirst = existing.length === 0;
     const options = await generateRegistrationOptions({
       rpName: "Voilà",
       rpID: config().domain,
@@ -39,7 +40,7 @@ export class SimpleWebAuthnPasskeyVerifier implements PasskeyVerifier {
         residentKey: "required",
         userVerification: "required",
         // The first passkey belongs on this device, which is what brings up Face ID. A backup can live anywhere.
-        ...(existing.length === 0 ? { authenticatorAttachment: "platform" as const } : {}),
+        ...(isFirst ? { authenticatorAttachment: "platform" as const } : {}),
       },
     });
     return { ...options };

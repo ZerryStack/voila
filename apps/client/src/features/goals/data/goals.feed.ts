@@ -31,13 +31,18 @@ export const createGoalsFeed = (request: Request) => {
   let pulling: Promise<void> = Promise.resolve();
 
   const show = ({ goals, deleted }: Pick<GoalChanges, "goals" | "deleted">): void => {
-    if (!out || (goals.length === 0 && deleted.length === 0)) return;
+    const nothingNew = goals.length === 0 && deleted.length === 0;
+    if (!out || nothingNew) return;
     const messages: ChangeMessageOrDeleteKeyMessage<Goal, GoalId>[] = [];
     for (const goal of goals) {
-      messages.push({ type: here.has(goal.id) ? "update" : "insert", value: goal });
+      const isKnown = here.has(goal.id);
+      messages.push({ type: isKnown ? "update" : "insert", value: goal });
       here.set(goal.id, goal);
     }
-    for (const id of deleted) if (here.delete(id)) messages.push({ type: "delete", key: id });
+    for (const id of deleted) {
+      const wasHere = here.delete(id);
+      if (wasHere) messages.push({ type: "delete", key: id });
+    }
     out.begin();
     for (const message of messages) out.write(message);
     out.commit();
@@ -51,8 +56,10 @@ export const createGoalsFeed = (request: Request) => {
   const pullOnce = async (): Promise<void> => {
     const from = out;
     let changes = await request<GoalChanges>("GET", `/goals?after=${version}`);
-    if (out !== from || !out) return; // Locked while we waited.
-    if (changes.version < version) {
+    const lockedMeanwhile = !out || out !== from;
+    if (lockedMeanwhile) return;
+    const wasReplaced = changes.version < version;
+    if (wasReplaced) {
       // Not the history we knew: the database was replaced. Start again from nothing.
       changes = await request<GoalChanges>("GET", "/goals?after=0");
       const kept = new Set(changes.goals.map(({ id }) => id));
@@ -75,7 +82,8 @@ export const createGoalsFeed = (request: Request) => {
   };
 
   const tryPull = (): void => {
-    if (!Connection.canSync()) return;
+    const canSync = Connection.canSync();
+    if (!canSync) return;
     pull().catch(() => {
       if (state !== "ready") setState("failed");
     });
@@ -92,7 +100,8 @@ export const createGoalsFeed = (request: Request) => {
       ready();
     }
     await CommandQueue.start();
-    if (!copy?.success && !Connection.canSync()) setState("failed");
+    const hasNothingToShow = !copy?.success && !Connection.canSync();
+    if (hasNothingToShow) setState("failed");
     tryPull();
   };
 

@@ -40,8 +40,9 @@ export const apiHandlers = (start: readonly Goal[] = GOALS) => {
     try {
       const before = goals.get(command.goalId) ?? null;
       const after = GoalRules.apply(before, command, TODAY);
+      const isGone = !after && goals.delete(command.goalId);
       if (after) keep(after);
-      else if (goals.delete(command.goalId)) deleted.set(command.goalId, ++version);
+      else if (isGone) deleted.set(command.goalId, ++version);
       return { id: command.id, status: "applied" };
     } catch (error) {
       if (!(error instanceof RuleError)) throw error;

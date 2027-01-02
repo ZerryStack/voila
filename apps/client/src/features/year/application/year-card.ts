@@ -24,9 +24,15 @@ const color = (name: string): string =>
   getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`).trim();
 
 const fitted = (pen: CanvasRenderingContext2D, text: string, width: number): string => {
-  if (pen.measureText(text).width <= width) return text;
+  const fits = (candidate: string): boolean => pen.measureText(candidate).width <= width;
+  const fitsWhole = fits(text);
+  if (fitsWhole) return text;
   let short = text;
-  while (short && pen.measureText(`${short}…`).width > width) short = short.slice(0, -1);
+  let fitsNow = false;
+  while (short && !fitsNow) {
+    short = short.slice(0, -1);
+    fitsNow = fits(`${short}…`);
+  }
   return `${short.trimEnd()}…`;
 };
 
@@ -45,9 +51,11 @@ const paint = (pen: CanvasRenderingContext2D, goals: readonly Goal[], year: numb
 
   pen.textAlign = "center";
   const stones = YearCardView.stones(goals, year);
-  if (stones[0] && total > stones.length) {
+  const [top] = stones;
+  const leavesSomeOut = top !== undefined && total > stones.length;
+  if (leavesSomeOut) {
     pen.font = "400 34px Figtree";
-    pen.fillText(strings.t("card.more", { count: total - stones.length }), middle, stones[0].y - 26);
+    pen.fillText(strings.t("card.more", { count: total - stones.length }), middle, top.y - 26);
   }
   for (const stone of stones) {
     pen.beginPath();

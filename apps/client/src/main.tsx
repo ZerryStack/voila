@@ -4,7 +4,8 @@ import { createRoot } from "react-dom/client";
 import { App } from "#app/App";
 
 // The dev server has no worker: it would keep showing yesterday's code.
-if (import.meta.env.PROD && "serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js");
+const canWorkOffline = import.meta.env.PROD && "serviceWorker" in navigator;
+if (canWorkOffline) void navigator.serviceWorker.register("/sw.js");
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root.");

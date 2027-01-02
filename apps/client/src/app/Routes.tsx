@@ -75,13 +75,14 @@ export const Routes = () => {
         <Timeline goals={goals} />
       </Route>
       <Route path="/year/:year">
-        {({ year }) =>
-          /^\d{4}$/.test(year) ? (
+        {({ year }) => {
+          const isYear = /^\d{4}$/.test(year);
+          return isYear ? (
             <YearReview goals={goals} year={Number(year)} thisYear={thisYear} />
           ) : (
             <Redirect to={`/year/${thisYear}`} />
-          )
-        }
+          );
+        }}
       </Route>
       <Route path="/settings">
         <AccessSettings online={visit?.session === "live"}>

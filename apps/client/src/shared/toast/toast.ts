@@ -43,8 +43,10 @@ export const attempt = async <T>(
     return await work();
   } catch (error) {
     // The lock screen already says what a session ending means.
-    if (!(error instanceof ApiFailure && error.code === "not_signed_in")) {
-      Toasts.show(error instanceof ApiFailure || error instanceof RuleError ? error.message : fallback);
+    const sessionEnded = error instanceof ApiFailure && error.code === "not_signed_in";
+    if (!sessionEnded) {
+      const isForThePerson = error instanceof ApiFailure || error instanceof RuleError;
+      Toasts.show(isForThePerson ? error.message : fallback);
     }
     return null;
   }

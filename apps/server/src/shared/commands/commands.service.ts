@@ -14,7 +14,8 @@ type Submitted = SubmitCommands["commands"][number];
 
 /** An answer of no, in words for the person. Null for anything unexpected, which is worth trying again. */
 const refusal = (error: unknown): Pick<Extract<CommandResult, { status: "rejected" }>, "code" | "message"> | null => {
-  if (error instanceof RuleError || error instanceof DomainError) return { code: error.code, message: error.message };
+  const saidNo = error instanceof RuleError || error instanceof DomainError;
+  if (saidNo) return { code: error.code, message: error.message };
   if (error instanceof ZodError) {
     return { code: "invalid_input", message: error.issues[0]?.message ?? "Check what you entered." };
   }

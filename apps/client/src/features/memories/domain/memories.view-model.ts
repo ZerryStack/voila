@@ -1,5 +1,5 @@
-import type { Goal, LocalDate } from "@voila/types";
-import { type FinishedGoal, GoalEntity } from "#features/goals/domain";
+import type { FinishedGoal, Goal, LocalDate } from "@voila/types";
+import { GoalEntity } from "#features/goals/domain";
 import { Day } from "#shared/lib";
 
 export interface Memory {

@@ -33,6 +33,8 @@ export const SyncBanner = ({ onUnlock }: { onUnlock: () => void }) => {
     return () => clearTimeout(timer);
   }, [sending]);
 
+  const showNotice = notice !== null && (!sending || slow);
+
   return (
     <section aria-label={t("label")} className="contents">
       {problems.map(({ id, about, message }) => (
@@ -45,7 +47,7 @@ export const SyncBanner = ({ onUnlock }: { onUnlock: () => void }) => {
           </button>
         </div>
       ))}
-      {notice && (!sending || slow) && (
+      {showNotice && (
         <div role="status" className="flex min-h-11 items-center gap-3 bg-pine-deep py-1.5 pr-2 pl-6 text-white">
           <p className="min-w-0 flex-1 text-sm">
             {words(t, notice)} {notice.keepOpen && t("keepOpen")}

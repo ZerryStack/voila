@@ -34,7 +34,8 @@ const send = async (method: string, path: string, json?: unknown, origin: string
     ...(json === undefined ? {} : { "Content-Type": "application/json" }),
   });
   if (origin) headers.set("Origin", origin);
-  const app = path.startsWith("/access") ? open : closed;
+  const isPublic = path.startsWith("/access");
+  const app = isPublic ? open : closed;
   const response = await app.request(`/api${path}`, { method, headers, body: JSON.stringify(json) });
   const set = response.headers.get("Set-Cookie");
   if (set) cookie = set.split(";")[0] ?? "";

@@ -9,8 +9,10 @@ export const Day = {
   of: (moment: Instant): LocalDate => LocalDate(format(parseISO(moment), "yyyy-MM-dd")),
   short: (day: LocalDate): string => format(parseISO(day), "MMM d"),
   /** Leaves out the year when it is this one. */
-  near: (day: LocalDate): string =>
-    format(parseISO(day), isSameYear(parseISO(day), Clock.now()) ? "MMMM d" : "MMMM d, yyyy"),
+  near: (day: LocalDate): string => {
+    const isThisYear = isSameYear(parseISO(day), Clock.now());
+    return format(parseISO(day), isThisYear ? "MMMM d" : "MMMM d, yyyy");
+  },
   long: (day: LocalDate): string => format(parseISO(day), "MMMM d, yyyy"),
   /** The same day in another year. February 29 becomes the 28th when it has to. */
   inYear: (day: LocalDate, year: number): LocalDate =>

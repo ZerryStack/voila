@@ -26,15 +26,21 @@ export const PhotoGallery = ({ goal }: { goal: Goal }) => {
 
   const add = async (files: File[]) => {
     setAdding(true);
-    for (const file of files) if (!(await GoalCommands.addPhoto(goal.id, file))) break;
+    for (const file of files) {
+      const added = await GoalCommands.addPhoto(goal.id, file);
+      if (!added) break;
+    }
     setAdding(false);
   };
+
+  const several = photos.length > 1;
+  const hasRoom = PhotoInfo.hasRoom(photos);
 
   return (
     <section className="flex flex-col gap-3">
       <h2 className="font-semibold text-lg">{t("photos.title")}</h2>
       {photos.length > 0 && (
-        <ul className={cn("grid gap-2", photos.length > 1 && "grid-cols-2 sm:grid-cols-3")}>
+        <ul className={cn("grid gap-2", several && "grid-cols-2 sm:grid-cols-3")}>
           {photos.map((photo) => (
             <li key={photo.id}>
               <button
@@ -46,14 +52,14 @@ export const PhotoGallery = ({ goal }: { goal: Goal }) => {
                   photo={photo}
                   alt={alt(photo)}
                   explain
-                  className={cn("w-full object-cover", photos.length > 1 ? "aspect-square" : "max-h-112")}
+                  className={cn("w-full object-cover", several ? "aspect-square" : "max-h-112")}
                 />
               </button>
             </li>
           ))}
         </ul>
       )}
-      {PhotoInfo.hasRoom(photos) && (
+      {hasRoom && (
         <label
           className={cn(
             "flex min-h-14 cursor-pointer items-center justify-center rounded-2xl border-2 border-edge border-dashed px-4 font-semibold text-base hover:bg-fog has-focus-visible:outline-3 has-focus-visible:outline-edge",

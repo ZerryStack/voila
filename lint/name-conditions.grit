@@ -1,0 +1,16 @@
+language js(typescript, jsx)
+
+// A condition that calls something or combines several checks has to be given a name first.
+or {
+  `if ($condition) $_`,
+  `if ($condition) $_ else $_`,
+  `while ($condition) $_`,
+  `$condition ? $_ : $_`
+} where {
+  $condition <: or {
+    contains JsCallExpression(),
+    contains JsLogicalExpression(),
+    contains JsAwaitExpression()
+  },
+  register_diagnostic(span=$condition, message="Give this condition a name: const isX = …; if (isX) …")
+}

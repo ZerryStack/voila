@@ -363,5 +363,6 @@
         }
       }
     }
-  ]
+  ],
+  "plugins": ["./lint/name-conditions.grit"]
 }

@@ -84,7 +84,8 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(error.message));
     page.on("console", (message) => {
-      if (message.text().includes("Content Security Policy")) problems.push(message.text().slice(0, 300));
+      const wasBlocked = message.text().includes("Content Security Policy");
+      if (wasBlocked) problems.push(message.text().slice(0, 300));
     });
     await giveFaceId(context, page);
     await use(page);
