@@ -16,15 +16,45 @@ The short version: code is split by **feature**, and each feature has up to four
 
 ## The problem
 
-A React app drifts toward putting everything in components. For Voilà that would hurt in five ways:
+React says how to build a component. It says nothing about where everything else goes, so everything else goes into components. The same things then go wrong in most front ends:
 
-- **Rules in components can't be found or tested.** How wide the tenth stone is, or which year to look back on in January, would need a rendered page to check.
-- **The client has to decide for itself.** Offline, nobody else can say what finishing a goal does. Guessing would put something on screen that the server later takes back.
-- **The same list is shown in many ways.** The stack, the timeline, the year and the memories all read finished goals. If each sorted and filtered for itself, they would disagree.
-- **A change can be on screen and nowhere else.** Until it is stored and sent, the person has to be able to see that.
-- **The goals are private and the device may not be.** One screen that loads before the lock, or one readable copy left behind, is enough.
+- **Logic lives in components.** What to show, what is allowed and how to load it are mixed with how it looks. To check any of it you have to render a page.
+- **Screens disagree.** Each one filters, sorts and counts for itself, so the same data gives different answers in two places.
+- **Everything knows about the server.** When components call the API, a change to one address or field reaches all of them.
+- **Changing the look breaks the behavior.** A redesign means rewriting logic that had nothing to do with the design.
+- **Every screen is built its own way.** One uses a hook, the next a context, the third an effect. Reading one teaches nothing about the next.
 
-What we want instead: components that only show things, one place for each rule, one list that everything reads, and one door that everything private is behind.
+## What DDD solves
+
+DDD is usually described for servers, but the idea fits here just as well: put what the app is about in the middle, and make React and the network details around it.
+
+| Problem                     | What DDD does about it                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------ |
+| Logic lives in components   | It moves to `domain/`, which can't import React. Components only show things               |
+| Screens disagree            | An entity or view model answers the question once, and every screen asks it                |
+| Everything knows the server | Only `data/` loads and only `application/` changes things                                  |
+| Redesigns break behavior    | `ui/` can be thrown away and written again, and the rules and their tests stay as they are |
+| Every screen is different   | Every feature has the same layers, and a layer always means the same thing                 |
+
+## Why it suits AI
+
+The server's document explains [why a strict structure suits AI](../../server/docs/ddd.md#why-it-suits-ai): one right place for everything, every feature an example of the next, and mistakes caught by lint. Front ends need it even more, because there are so many accepted ways to do the same thing. A model has seen all of them, and without a structure it will use all of them.
+
+- **No choice between patterns.** Something a person does is a command, never a hook. What a screen needs is a view model, never an effect. The model doesn't pick, so it doesn't pick differently next time.
+- **Logic can be checked without looking.** A model can't easily tell whether a page is right, but it can tell whether a function returned the right numbers. The more that is in `domain/`, the more of its work it can prove.
+- **What does need looking at has a story.** Every component can be opened by itself in Storybook, with made-up data, and a picture of each is saved. A model can look at those, and so can you.
+- **Words are in one file.** Text can be changed without touching a component, and a wrong key doesn't compile.
+
+### The recipe
+
+A new feature is always built in this order, by a person or by a model:
+
+1. **Domain.** The entity functions and view models, with tests. Nothing is rendered yet.
+2. **Data.** How it is loaded, unless a collection already has it.
+3. **Application.** One command for each thing a person can do.
+4. **Language.** The words.
+5. **UI.** Components that read, show and call commands, each with its stories.
+6. **Route.** One line in `app/Routes.tsx`, if it is a screen.
 
 ## The ideas
 
@@ -176,15 +206,9 @@ A goal counts to 12 books. The person taps +1 on a train, with no connection.
 
 No component knew about the connection, and no rule was written twice.
 
-## Worked example: moving a rule out of a component
+## Worked example: is there room for another step?
 
-The form hid its "Add a step" button at 50 steps:
-
-```tsx
-{steps.length < 50 && <Button …>}
-```
-
-That is a rule. It can be said as a sentence, and the server has to agree with it. Raising the limit in one place would have let the form accept steps that are then refused. So it has a name, in the package both use:
+A goal can have 50 steps, and then the form stops offering "Add a step". It is tempting to compare two numbers in the component. But it can be said as a sentence, so it is a rule, and the server has to agree with it, so it is a shared one:
 
 ```ts
 // packages/domain/src/goal.rules.ts
@@ -194,7 +218,7 @@ hasRoomForStep: (steps: readonly unknown[]): boolean => steps.length < STEP_LIMI
 const hasRoom = GoalRules.hasRoomForStep(steps);
 ```
 
-If only the client had cared, it would be in `features/goals/domain/` instead.
+The component asks and shows the answer. If only the client had cared, the rule would be in `features/goals/domain/` instead.
 
 ## Keeping goals private on screen
 

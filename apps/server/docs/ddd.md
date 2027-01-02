@@ -15,23 +15,54 @@ The short version: code is split by **feature**, and each feature has only the l
 
 ## The problem
 
-Voilà is small, but four things about it make loose structure expensive:
+Most server code starts out organized by technology: routes in one folder, queries in another, helpers in a third. That works while the program is small. As it grows, the same things go wrong in almost every codebase:
 
-- **Two programs decide the same things.** The client works offline, so it has to know what a command does to a goal before the server hears of it. If each side has its own copy of a rule, they drift, and a change that looked fine on the phone is refused later.
-- **Rules hide.** A limit typed into a form, or a date compared inside a query, works until someone changes the other copy. It can't be found by name or tested by itself.
-- **The address is public and the goals are private.** If each route has to remember to check who is calling, one of them will forget.
-- **Most of what is outside can't be used in a test.** Passkeys need a phone, notifications need Apple, and files need Netlify. If a rule can only be tested through those, it won't be.
+- **Business logic ends up everywhere.** A route checks one thing, a query filters by another, and a helper decides a third. Nobody can point to the place that says how the business works.
+- **The same rule is written more than once.** The copies start out equal and drift apart, and each looks right where it stands.
+- **Rules can't be tested without the world around them.** When a decision is made inside a request handler, checking it takes a server and a database.
+- **Technology leaks into everything.** When the shape of a table is also the shape of the business, changing the database means changing the whole program.
+- **Every feature is built its own way.** Each new one is a fresh set of decisions about where things go, and reading one teaches nothing about the next.
 
-What we want instead: each rule is written once, has a name, and is tested with plain values. Everything outside can be swapped for a fake. And it is obvious where the next piece of code goes.
+## What DDD solves
 
-This has happened here. Each of these was found and fixed, and each is why a section below exists:
+Domain-driven design puts what the program is about in the middle, and treats the rest as detail around it.
 
-| What was wrong                                                                         | Where it belongs              |
-| -------------------------------------------------------------------------------------- | ----------------------------- |
-| The limit of 50 steps was typed in a form, two schemas and a rule                      | `STEP_LIMIT` and `GoalRules`  |
-| Whether a challenge was still good was decided in SQL code, and again in its test fake | `AccessEntity.isFresh`        |
-| The server and the client each built a backup in their own way                         | `BackupRules.make`            |
-| Photos lived inside `goals`, though nothing about storing a file is about goals        | A feature of its own, `files` |
+| Problem                    | What DDD does about it                                                                              |
+| -------------------------- | --------------------------------------------------------------------------------------------------- |
+| Logic is scattered         | Rules live in one layer, `domain/`, under names that come from the subject                          |
+| Rules are repeated         | A rule has one home, so there is somewhere to look before writing it again                          |
+| Rules are hard to test     | The domain is plain functions over plain values. A test passes some in and looks at what comes out  |
+| Technology leaks in        | The domain says what it needs as an interface. The database, HTTP and outside services plug into it |
+| Every feature is different | Every feature has the same layers, and a layer always means the same thing                          |
+| A change reaches too far   | A feature is one folder. Others may use its domain and nothing else                                 |
+
+It also gives everyone one vocabulary. The word a person uses for something is the word in the code, so a request can be read straight into the place it belongs.
+
+## Why it suits AI
+
+Much of this code is written by AI. A model writes good code when it can see what good looks like, and it starts each session knowing nothing about the last one. Left to choose, it makes a sensible choice each time, and a different one each time. Ten sensible choices make an inconsistent codebase.
+
+A strict structure takes those choices away:
+
+- **There is one right place for everything.** "Where does this go?" has an answer in [a table](#where-does-it-go), not a judgment to make again. Two sessions given the same task produce the same files.
+- **Every feature is an example of the next.** They have the same folders, file names and shapes, so a model can read one and repeat it. Good patterns spread the way bad ones usually do.
+- **A name says what is inside.** `goal.repo.ts`, `access.entity.ts` and `backup.workflow.ts` can be found and understood without being opened. That leaves more of the model's attention for the task.
+- **A task fits in view.** A feature is one folder and its neighbors are behind barrels, so a change can be made well without reading the whole repository.
+- **Mistakes are caught by a machine.** Lint rules fail when a layer imports what it shouldn't, and each says how to fix it. The model corrects itself before a person has to look.
+- **Its work can be checked quickly.** Rules are pure, so a model can write one, test it in milliseconds and know whether it is right. The person reviewing knows where the decisions are, and can skim the rest.
+
+### The recipe
+
+A new feature is always built in this order, by a person or by a model:
+
+1. **Types.** What crosses the wire goes in `@voila/types`, as Zod schemas.
+2. **Rules.** What is always true goes in the domain, as pure functions with tests.
+3. **Ports.** What the domain needs from outside is an interface, a token and a fake.
+4. **Adapters.** The repository, or whatever provides the port for real, with its own test.
+5. **Service and routes.** Load, ask the rules, save. The route is one line.
+6. **Wiring.** One line in `di/register.ts`.
+
+Each step depends only on the ones before it, so each can be checked before the next begins.
 
 ## The ideas
 
@@ -382,19 +413,9 @@ Run `test:bundle` after adding a package or an alias. Netlify leaves packages ou
 
 ## Worked example: is this challenge still good?
 
-A challenge is good for one answer, within five minutes. This is how that used to look. The rule was inside the query, so the fake had to repeat it, and a test that used the fake tested the copy.
+Signing in starts with a challenge, which is good for one answer within five minutes. That one sentence touches every layer, and each does only its own part.
 
-```ts
-// db/access.repo.ts, before
-async useChallenge(challenge, purpose, now): Promise<boolean> {
-  const [used] = await currentDb().delete(challenges).where(…).returning(…);
-  return used !== undefined && used.expiresAt > now;
-}
-```
-
-Now each layer does its own part.
-
-**1. The domain has the rule**, next to the one that sets the five minutes:
+**1. The domain has the rule.** It takes the challenge and the time, and knows nothing about where either came from:
 
 ```ts
 // domain/access.entity.ts
