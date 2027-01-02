@@ -1,5 +1,5 @@
 import type { Goal, GoalChanges, GoalId } from "@voila/types";
-import type { GoalRepository } from "#features/goals/domain/goal-repo";
+import type { GoalRepository } from "#features/goals/domain/goal.repo";
 
 export class FakeGoalRepository implements GoalRepository {
   private readonly rows = new Map<GoalId, { goal: Goal; version: number }>();
