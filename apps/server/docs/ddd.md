@@ -172,7 +172,7 @@ Files are named by suffix:
 
 - **Schemas** (`<name>.schemas.ts`): Zod schemas the server needs and the client never sees, with the inferred type beside each one. A shape that crosses the wire goes in `@voila/types`, and the domain imports it from there.
 - **Entities** (`<name>.entity.ts`): an `as const` namespace named `<Name>Entity`, made of pure functions. Each takes a value and returns a new one or throws a `DomainError`.
-- **Ports** (`<name>-repo.ts`, `passkey-verifier.ts`): interfaces for what the domain needs from outside. Each has a **token** (`.token.ts`) and an in-memory **fake** (`.fake.ts`) beside it.
+- **Ports** (`<name>.repo.ts`, `passkey-verifier.ts`): interfaces for what the domain needs from outside. Each has a **token** (`.token.ts`) and an in-memory **fake** (`.fake.ts`) beside it.
 - **Tests** (`<name>.entity.test.ts`): beside the file, with no database and no network.
 
 ```ts
@@ -426,7 +426,7 @@ isFresh: (challenge: Challenge, now: Date): boolean => isBefore(now, challenge.e
 **2. The port says what is needed**, and that it happens once:
 
 ```ts
-// domain/access-repo.ts
+// domain/access.repo.ts
 /** Deletes the challenge and returns it, so it can only ever be had once. Whether it is still good is a rule. */
 takeChallenge(challenge: string, purpose: ChallengePurpose): Promise<Challenge | null>;
 ```
