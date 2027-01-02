@@ -10,7 +10,7 @@ import {
   STEP_LIMIT,
 } from "@voila/types";
 import { addDays } from "date-fns";
-import { RuleError } from "#rule.error";
+import { RuleError } from "#errors";
 
 const ENTRY_LIMIT = 500;
 

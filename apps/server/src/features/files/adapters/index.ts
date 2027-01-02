@@ -1,1 +1,1 @@
-export { NetlifyBlobsFileStore } from "#features/files/adapters/netlify-blobs.file-store";
+export { NetlifyBlobsFileStore } from "#features/files/adapters/netlify-blobs.adapter";

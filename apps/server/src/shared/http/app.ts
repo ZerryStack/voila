@@ -7,7 +7,7 @@ import type { ZodType } from "zod";
 import { inject } from "#di";
 import { configToken } from "#shared/config";
 import { DomainError } from "#shared/domain";
-import { sessionGateToken } from "#shared/http/session-gate";
+import { sessionGateToken } from "#shared/http/session-gate.token";
 
 const config = () => inject(configToken);
 const sessionGate = () => inject(sessionGateToken);

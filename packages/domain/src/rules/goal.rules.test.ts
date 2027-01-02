@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { EntryId, FileId, type Goal, type GoalCommand, LocalDate, StepId } from "@voila/types";
-import { GoalRules } from "#goal.rules";
+import { GoalRules } from "#rules/goal.rules";
 import { createCommand, makeCommand, winCommand } from "#testing";
 
 const now = new Date("2027-01-01T18:00:00Z");
@@ -97,4 +97,23 @@ test("a goal made offline keeps the time it was made, unless the clock runs fast
   const at = (issuedAt: string) => run(null, { ...createCommand(), issuedAt }).createdAt;
   expect(at("2026-12-25T08:00:00.000Z")).toBe("2026-12-25T08:00:00.000Z");
   expect(at("2030-01-01T00:00:00.000Z")).toBe(now.toISOString());
+});
+
+test.each([
+  [{}, "isInProgress"],
+  [{ someday: true }, "isSomeday"],
+  [{ finishedOn: LocalDate("2027-01-01") }, "isFinished"],
+  [{ finishedOn: LocalDate("2027-01-01"), someday: true }, "isFinished"],
+] as const)("a goal with %o is one thing only", (over, expected) => {
+  const one = { ...goal, ...over };
+  const all = ["isInProgress", "isSomeday", "isFinished"] as const;
+  expect(all.filter((status) => GoalRules[status](one))).toEqual([expected]);
+});
+
+test("there is room until the limit, and not at it", () => {
+  const photo = { id: FileId("1-photo"), width: 1, height: 1 };
+  expect(GoalRules.hasRoomForStep(Array(49).fill(null))).toBe(true);
+  expect(GoalRules.hasRoomForStep(Array(50).fill(null))).toBe(false);
+  expect(GoalRules.hasRoomForPhoto({ photos: Array(5).fill(photo) })).toBe(true);
+  expect(GoalRules.hasRoomForPhoto({ photos: Array(6).fill(photo) })).toBe(false);
 });

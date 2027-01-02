@@ -1,5 +1,5 @@
 import type { Backup, LocalDate } from "@voila/types";
-import type { BackupStore } from "#features/backups/domain/backup-store";
+import type { BackupStore } from "#features/backups/domain/backup-store.port";
 
 export class FakeBackupStore implements BackupStore {
   private readonly backups = new Map<LocalDate, Backup>();

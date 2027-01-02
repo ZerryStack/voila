@@ -46,7 +46,7 @@ A strict structure takes those choices away:
 
 - **There is one right place for everything.** "Where does this go?" has an answer in [a table](#where-does-it-go), not a judgment to make again. Two sessions given the same task produce the same files.
 - **Every feature is an example of the next.** They have the same folders, file names and shapes, so a model can read one and repeat it. Good patterns spread the way bad ones usually do.
-- **A name says what is inside.** `goal.repo.ts`, `access.entity.ts` and `backup.workflow.ts` can be found and understood without being opened. That leaves more of the model's attention for the task.
+- **A name says what is inside.** `access.entity.ts`, `file-store.port.ts` and `backup.workflow.ts` can be found and understood without being opened. That leaves more of the model's attention for the task.
 - **A task fits in view.** A feature is one folder and its neighbors are behind barrels, so a change can be made well without reading the whole repository.
 - **Mistakes are caught by a machine.** Lint rules fail when a layer imports what it shouldn't, and each says how to fix it. The model corrects itself before a person has to look.
 - **Its work can be checked quickly.** Rules are pure, so a model can write one, test it in milliseconds and know whether it is right. The person reviewing knows where the decisions are, and can skim the rest.
@@ -102,6 +102,8 @@ Clean architecture adds one law: **dependencies point inward**. The domain is in
 | `apps/server`     | `@voila/server` | `features/`, `workflows/`, `shared/` and the function entry points    |
 | `apps/client`     | `@voila/client` | The React app                                                         |
 
+`packages/domain/src` has three folders: `rules/`, `errors/` and `testing/`, which makes commands for tests and is imported as `@voila/domain/testing`.
+
 Neither package imports an app. The apps never import each other; they meet only at these shapes and rules.
 
 **Bun is the toolchain, not the runtime.** Bun installs packages, runs scripts and runs tests. Netlify runs the deployed functions on Node.js, so nothing under `src/` may use `Bun.*` or `bun:*`. Test files may import `bun:test`.
@@ -132,7 +134,7 @@ apps/server/
         domain/               <name>.schemas.ts, <name>.entity.ts, ports, tokens, fakes
         http/                 <feature>.routes.ts, <name>.service.ts
         db/                   <name>.repo.ts
-        adapters/             <technology>.<name>.ts
+        adapters/             <technology>.adapter.ts
     workflows/                work that spans features or that no request waits for
     shared/                   no business meaning: nothing here imports a feature
       domain/                 DomainError and its subclasses, the clock port
@@ -166,13 +168,29 @@ The stack, the timeline and the year view are not server features. They are ways
 
 Dependencies point inward: `http`, `db` and `adapters` may import `domain`, and `domain` imports none of them.
 
+### File names
+
+A name is **what it is**, then a dot, then **what kind of file it is**. Two words that make one name get a hyphen: `file-store.port.ts`. A name never repeats what its folder already says: `files/adapters/netlify-blobs.adapter.ts`.
+
+| File                                                          | Holds                                                     |
+| ------------------------------------------------------------- | --------------------------------------------------------- |
+| `<name>.rules.ts`                                             | Rules both sides need, in `packages/domain`               |
+| `<name>.entity.ts`                                            | Rules only the server needs                               |
+| `<name>.schemas.ts`                                           | Shapes only the server needs                              |
+| `<name>.port.ts`                                              | An interface for something outside                        |
+| `<name>.token.ts`, `<name>.fake.ts`                           | How to ask for a port, and what stands in for it in tests |
+| `<name>.repo.ts`                                              | A Drizzle repository. Its port is `<name>-repo.port.ts`   |
+| `<technology>.adapter.ts`                                     | Anything else that provides a port                        |
+| `<name>.service.ts`, `<name>.routes.ts`, `<name>.commands.ts` | What `http/` is made of                                   |
+| `<name>.workflow.ts`                                          | Work that no request waits for                            |
+
 ### `domain/`: rules, schemas and ports
 
 Files are named by suffix:
 
 - **Schemas** (`<name>.schemas.ts`): Zod schemas the server needs and the client never sees, with the inferred type beside each one. A shape that crosses the wire goes in `@voila/types`, and the domain imports it from there.
 - **Entities** (`<name>.entity.ts`): an `as const` namespace named `<Name>Entity`, made of pure functions. Each takes a value and returns a new one or throws a `DomainError`.
-- **Ports** (`<name>.repo.ts`, `passkey-verifier.ts`): interfaces for what the domain needs from outside. Each has a **token** (`.token.ts`) and an in-memory **fake** (`.fake.ts`) beside it.
+- **Ports** (`goal-repo.port.ts`, `passkey-verifier.port.ts`): interfaces for what the domain needs from outside. Each has a **token** (`goal-repo.token.ts`) and an in-memory **fake** (`goal-repo.fake.ts`) beside it.
 - **Tests** (`<name>.entity.test.ts`): beside the file, with no database and no network.
 
 ```ts
@@ -257,7 +275,7 @@ Guarantees that must hold when two requests race belong in the database as well 
 
 ### `adapters/`: everything else outside
 
-An adapter implements a domain port against a library or service. Its file name starts with the technology: `access/adapters/simplewebauthn.passkey-verifier.ts`. It is the only server file that imports `@simplewebauthn/server`, so `access` can be tested without real cryptography.
+An adapter implements a domain port against a library or service. It is named for the technology: `access/adapters/simplewebauthn.adapter.ts`. It is the only server file that imports `@simplewebauthn/server`, so `access` can be tested without real cryptography.
 
 ## Commands
 
@@ -426,7 +444,7 @@ isFresh: (challenge: Challenge, now: Date): boolean => isBefore(now, challenge.e
 **2. The port says what is needed**, and that it happens once:
 
 ```ts
-// domain/access.repo.ts
+// domain/access-repo.port.ts
 /** Deletes the challenge and returns it, so it can only ever be had once. Whether it is still good is a rule. */
 takeChallenge(challenge: string, purpose: ChallengePurpose): Promise<Challenge | null>;
 ```

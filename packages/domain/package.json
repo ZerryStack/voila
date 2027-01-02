@@ -4,9 +4,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing/index.ts"
   },
   "imports": {
+    "#errors": "./src/errors/index.ts",
+    "#rules": "./src/rules/index.ts",
+    "#testing": "./src/testing/index.ts",
     "#*": "./src/*.ts"
   },
   "scripts": {

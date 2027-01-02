@@ -1,5 +1,4 @@
 import { type LockAfter, PasskeyId } from "@voila/types";
-import type { AccessRepository } from "#features/access/domain/access.repo";
 import type {
   Challenge,
   ChallengePurpose,
@@ -8,6 +7,7 @@ import type {
   Session,
   StoredPasskey,
 } from "#features/access/domain/access.schemas";
+import type { AccessRepository } from "#features/access/domain/access-repo.port";
 
 export class FakeAccessRepository implements AccessRepository {
   private owner: Owner | null = null;
